@@ -68,3 +68,10 @@ LEONIDA_SUBMIT_CORE=1
 # thread's work -0.78 by the median (46 of 66 lower), the frame -0.45 (44 of 66 lower). 1 GiB (run of 20:16)
 # was 49-61 ms of askings a frame against 7-9.5 (watch.rs, ahead_gap).
 LEONIDA_ASK_GAP_KB=256
+
+# FSR 3 frame generation's presenter thread ("AMD FSR Presenter Thread") sleeps through its waits instead of spinning
+# on a whole logical processor all the time: FidelityFX's own frame pacing tuning, the pacing wait asleep but for its
+# last 2 ms and the card's fences waited for on an event (fsr.rs, PacingTuning). The thread went from 70-100% of a
+# processor to 10-20%. A/B in turns of 10 s, run of 2026-12-03 03:17, 25 pairs once the place had loaded: the frame
+# -0.70 ms by the median (20 of 25 lower), p90 -1.0 (21 of 25 lower), the card idle 0.85 ms a frame less (23 of 25).
+LEONIDA_FSR_PRESENTER_SLEEPS=1

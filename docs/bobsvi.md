@@ -71,6 +71,25 @@ That run, without a timeline or sampling, held 48.5 to 49 ms a frame from its fo
 10 minutes, about 40 shown): the runs with `LEONIDA_TIMELINE` armed or a thread sampled were 5 to 6 ms slower, so they
 are no measure of the frame itself.
 
+## Frame generation's presenter no longer spins (2026-12-03)
+
+FidelityFX's swap chain for FSR 3 frame generation shows the frames from a thread of its own ("AMD FSR Presenter
+Thread"). By default that thread spins: it waits for a frame's time and for the card's fences by looping on the
+clock and on the fence's value, so it held one logical processor at 100% all the time (63.5 ms of a 60 ms frame in the
+timeline at 340 s), beside the title's threads and ours. FidelityFX has a setting for it, the frame pacing tuning
+(`ffxConfigureDescFrameGenerationSwapChainKeyValueDX12`, key 2): sleep through the pacing wait but for its last two
+timer periods (the runtime sets the timer to 1 ms), and wait for fences on an event. Its header is not in this
+repository, so the type (0x30008), the key and the structure's layout were read from the handler in the DLL that is
+loaded (`amd_fidelityfx_framegeneration_dx12.dll` 4.0.2: offsets 0, 4, 8, 12, 16), and a test checks ours against
+them (`fsr.rs`, `PacingTuning`). `LEONIDA_FSR_PRESENTER_SLEEPS=1` turns it on; the BobsVI profile sets it.
+
+Measured switched every 10 s (`LEONIDA_AB=10,LEONIDA_FSR_PRESENTER_SLEEPS`, 10 minutes in the world on the usual
+save, no input): the presenter thread at 10 to 20% of a processor in the turns with it, 70 to 100% in the others
+(sampled every 2 s). In the 25 pairs of turns once the place had loaded: the frame's median -0.70 ms (20 of 25
+lower), p90 -1.0 ms (21 of 25 lower), the card idle 0.85 ms a frame less (23 of 25). The submitting thread's work did
+not change (it has a core of its own): what the spinning thread slowed were the threads around it. Small, but in
+the same direction almost every time; the frame held about 48.5 ms with it.
+
 ## The PC
 
 Intel Xeon E5-2650 v3 (10 cores, 20 threads, 2.3 GHz, AVX2), GeForce RTX 3080 10 GB in a PCIe x8 slot without

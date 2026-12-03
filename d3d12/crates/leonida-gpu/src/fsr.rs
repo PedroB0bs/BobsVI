@@ -44,7 +44,12 @@ const DISPATCH_PREPARE_V2: u64 = 0x0002_000c;
 const CREATE_FRAMEGENERATION_VERSION: u64 = 0x0002_000e;
 const CREATE_SWAPCHAIN_FOR_HWND_DX12: u64 = 0x0003_0006;
 const DISPATCH_WAIT_FOR_PRESENTS_DX12: u64 = 0x0003_0007;
+/// BobsVI: a key and its value for the swap chain (`ffxConfigureDescFrameGenerationSwapChainKeyValueDX12`).
+const CONFIGURE_SWAPCHAIN_KEYVALUE_DX12: u64 = 0x0003_0008;
 const CREATE_SWAPCHAIN_VERSION_DX12: u64 = 0x0003_000b;
+/// The key of the presenter's pacing (`FFX_API_CONFIGURE_FG_SWAPCHAIN_KEY_FRAMEPACINGTUNING`), its value a
+/// [`PacingTuning`].
+const SWAPCHAIN_KEY_PACING_TUNING: u64 = 2;
 /// The versions our structures are those of.
 const FRAMEGENERATION_VERSION: u32 = (4 << 22) | 2;
 const SWAPCHAIN_VERSION: u32 = 4 << 22;
@@ -203,6 +208,43 @@ struct CreateBackend {
     device: *mut c_void,
 }
 
+#[repr(C)]
+struct ConfigureSwapChainKeyValue {
+    header: Header,
+    key: u64,
+    value: u64,
+    pointer: *mut c_void,
+}
+
+/// BobsVI: `FfxApiSwapchainFramePacingTuning`, as `amd_fidelityfx_framegeneration_dx12.dll` 4.0.2 reads it (offsets
+/// 0, 4, 8, 12 and 16 in its handler of [`SWAPCHAIN_KEY_PACING_TUNING`]).
+#[repr(C)]
+struct PacingTuning {
+    /// Milliseconds kept in hand before a present is due (FidelityFX's default 0.1).
+    safety_margin_ms: f32,
+    /// How much of the frame times' variance is allowed for, 0 to 1 (default 0.1).
+    variance_factor: f32,
+    /// The wait for a present's time sleeps but for its last `hybrid_spin_time` timer periods (default: spins).
+    allow_hybrid_spin: bool,
+    /// Timer periods spun at the end of a sleeping wait (default 2; the runtime's period is 1 ms, runtime.rs).
+    hybrid_spin_time: u32,
+    /// The card's fences are waited for with an event (default: spins on the fence's value).
+    allow_wait_for_single_object_on_fence: bool,
+}
+
+impl PacingTuning {
+    /// FidelityFX's own values, with the presenter's waits sleeping or spinning.
+    fn new(sleeps: bool) -> Self {
+        PacingTuning {
+            safety_margin_ms: 0.1,
+            variance_factor: 0.1,
+            allow_hybrid_spin: sleeps,
+            hybrid_spin_time: 2,
+            allow_wait_for_single_object_on_fence: sleeps,
+        }
+    }
+}
+
 type FrameGenerationCallback = unsafe extern "C" fn(params: *mut Header, user: *mut c_void) -> u32;
 
 #[repr(C)]
@@ -319,6 +361,8 @@ struct Live {
     refused: Option<([u32; 2], [u32; 2])>,
     /// When the last fresh inputs were handed over (for the frame time FidelityFX is told).
     last_fresh: Option<Instant>,
+    /// BobsVI: whether the presenter's waits were last told to sleep ([`presenter_sleeps`]); `None`: never told.
+    sleeps: Option<bool>,
 }
 
 // SAFETY: FidelityFX contexts, used under the lock by one thread at a time.
@@ -524,6 +568,7 @@ pub(crate) fn swap_chain(
         frame_id: 0,
         refused: None,
         last_fresh: None,
+        sleeps: None,
     });
     SWAP_CHAIN.store(true, Release);
     tracing::info!(
@@ -544,6 +589,44 @@ pub(crate) fn resizing() {
         && retire(ffx, live)
     {
         tracing::info!("FSR 3 frame generation: its context goes with the swap chain's buffers");
+    }
+}
+
+/// BobsVI: `LEONIDA_FSR_PRESENTER_SLEEPS=1`: FidelityFX's presenter thread ("AMD FSR Presenter Thread") sleeps
+/// through its waits, for a present's time (all but its last 2 ms) and for the card's fences, instead of spinning:
+/// left spinning it takes a whole logical processor all the time (63.5 ms of a 60 ms frame in the timeline of
+/// 2026-12-03 02:22), beside the title's and our own busy threads. Read at each present (`LEONIDA_AB` can turn
+/// it).
+fn presenter_sleeps() -> bool {
+    #[cfg(feature = "diagnostics")]
+    if let Some(on) = crate::ab::pick("LEONIDA_FSR_PRESENTER_SLEEPS") {
+        return on;
+    }
+    static ASKED: OnceLock<bool> = OnceLock::new();
+    *ASKED.get_or_init(|| std::env::var("LEONIDA_FSR_PRESENTER_SLEEPS").is_ok_and(|v| v.trim() == "1"))
+}
+
+/// The swap chain told how its presenter waits, when that changed ([`presenter_sleeps`]); never asked, FidelityFX's
+/// own pacing stays as it is.
+fn pace(ffx: &Ffx, live: &mut Live) {
+    let sleeps = presenter_sleeps();
+    if live.sleeps.unwrap_or(false) == sleeps {
+        return;
+    }
+    let mut tuning = PacingTuning::new(sleeps);
+    let mut desc = ConfigureSwapChainKeyValue {
+        header: Header::new(CONFIGURE_SWAPCHAIN_KEYVALUE_DX12),
+        key: SWAPCHAIN_KEY_PACING_TUNING,
+        value: 0,
+        pointer: (&raw mut tuning).cast(),
+    };
+    // SAFETY: our swap chain context and a filled description; FidelityFX copies the values during the call.
+    let code = unsafe { (ffx.configure)(&mut *live.swap_chain_context, (&raw mut desc).cast()) };
+    live.sleeps = Some(sleeps);
+    if code == OK {
+        tracing::info!(sleeps, "FSR 3 frame generation: the presenter thread's waits (LEONIDA_FSR_PRESENTER_SLEEPS)");
+    } else {
+        once!(warn, code, "FSR 3 frame generation: the swap chain refused its pacing (LEONIDA_FSR_PRESENTER_SLEEPS)");
     }
 }
 
@@ -625,6 +708,7 @@ pub(crate) fn before_present(
     let fresh = crate::fg::inputs_for_present().filter(|i| i.fresh && wanted);
     let mut guard = live();
     let Some(live) = guard.as_mut() else { return };
+    pace(ffx, live);
     if let Some(inputs) = &fresh {
         let render = inputs.render;
         let flags = create_flags(inputs.near > inputs.far, format);
@@ -919,6 +1003,13 @@ mod tests {
         assert_eq!(std::mem::offset_of!(PrepareV2, depth), 88);
         assert_eq!(std::mem::offset_of!(PrepareV2, camera_position), 184);
         assert_eq!(size_of::<PrepareV2>(), 232);
+        // Where the DLL's handler reads them (amd_fidelityfx_framegeneration_dx12.dll 4.0.2).
+        assert_eq!(std::mem::offset_of!(ConfigureSwapChainKeyValue, key), 16);
+        assert_eq!(std::mem::offset_of!(ConfigureSwapChainKeyValue, pointer), 32);
+        assert_eq!(std::mem::offset_of!(PacingTuning, allow_hybrid_spin), 8);
+        assert_eq!(std::mem::offset_of!(PacingTuning, hybrid_spin_time), 12);
+        assert_eq!(std::mem::offset_of!(PacingTuning, allow_wait_for_single_object_on_fence), 16);
+        assert_eq!(size_of::<PacingTuning>(), 20);
     }
 
     #[test]
