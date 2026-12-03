@@ -1,0 +1,236 @@
+# BobsVI
+
+BobsVI is this repository's launcher under its own name, set up for one PC. It runs the same Leonida runtime
+(`d3d12/`) with the same settings file, shader caches and saves as `Launcher.bat`. What is its own:
+
+- `BobsVI.bat` at the repository's root: opens the launcher as BobsVI (`LEONIDA_BRAND=bobsvi`; only the name in the
+  window changes).
+- `profiles/bobsvi.txt`: `LEONIDA_NAME=value` lines that every BobsVI start applies through
+  `scripts\play-d3d12.ps1 -SettingsFile`. They win over the F1 menu's saved values; delete a line to go back to the
+  runtime's default.
+
+## The PC
+
+Intel Xeon E5-2650 v3 (10 cores, 20 threads, 2.3 GHz, AVX2), GeForce RTX 3080 10 GB in a PCIe x8 slot without
+resizable BAR, 32 GB of RAM in dual channel (two modules at 2133 MHz), a page file of 16 GB that Windows may grow
+to 32 GB, Windows 10 (build 19045).
+
+The game is the processor's on this PC, not the card's: in a 35-minute session the runtime kept 13 to 17.5 of the
+20 threads busy; the thread that hands frames to the card waited 0.0 ms for it, and the card was 4 to 66% busy.
+Fewer pixels or a faster card do not make the frame shorter here.
+
+Which threads (run 3, standing after the cutscene, 47 ms frames; each thread's processor time over 5 s, its name
+from Windows and its affinity mask):
+
+| Threads | Busy | Where they may run |
+|---|---|---|
+| `leonida-list-0` to `-5` (translate the title's command lists) | 88 to 95% each | any of the 20 |
+| `leonida-submit` | 80% | any |
+| the title's busiest thread | 62% | logical processors 0-13 (the title's own masks: 7 cores, as on the console) |
+| the title's other threads | 10 to 24% each | 0-7, 8-12 or 0-13 |
+| 13 helpers (`wide`, `ahead`, `relay`, `reaper`, ...) | 5 to 27% each | any |
+
+The list threads are the busiest: about 28,000 list calls a frame translated in 240 to 265 ms of processor time (the
+log's "list calls translated by threads of ours per frame"), 9 to 10 us a call, over six threads in a 47 to 60 ms
+frame. They wait on a condition variable when there is no work (`list/thin.rs`), so the 90% is work. But they are not
+what the frame waits for: ten threads instead of six did not help (test 1), and the turbo build (below) did the same
+work with 11% less processor time and the frame stayed the same length (tests 4 and 5).
+
+What the frame waits for (`LEONIDA_TIMELINE=300+340,10,...`: ten frames 300 and 340 s into the world, every thread,
+with the chain each present came out of; 72 ms frames with the timeline's own cost, 53 ms without): no one thing.
+Along that chain, per frame, the title's own code on its busiest thread came to 20 to 30 ms, `leonida-submit` to 18 ms
+(the lists' steps 3 to 8, `GetWriteWatch` 2, `ExecuteCommandLists` 1 to 2, copies in the card's memory 2 to 3), the
+card 3 to 5 ms, and the title's threads woken but not running yet 1.7 to 2.2 ms (7 ms at once in one frame). All
+threads together ran 1,030 to 1,150 ms of processor time a frame, 14 to 16 of the 20 logical processors at all times
+(the title 390 to 400 ms, the runtime 560 to 700): with two threads on most cores, each runs slower. The title's
+threads that waited when woken were those with narrow masks (`SetThreadGroupAffinity`: 0-13, 0-7 or 8-12, the
+console's seven cores), where our threads run as well, while on average 4 to 6 of the 20 were free.
+
+`leonida-submit` itself, sampled every 5 ms for 80 s (`LEONIDA_PROFILE`, symbols from `leonida.pdb` with Windows'
+dbghelp): busy 91% of the time; 12% in the kernel's `GetWriteWatch` (`watch::kernel_written`: which title memory
+the title wrote), 16% in NVIDIA's driver (`ExecuteCommandLists` and the lists before it), 6% waiting for the `wide`
+helpers that share its refreshes and 5% for the thread ahead of the frame. Most of that is not the runtime's own
+code, so a better compiled runtime (the turbo build) does not shorten it.
+
+Letting the title's threads run on every processor (`LEONIDA_TITLE_CORES=all`, new: the masks the title gives
+through `SetThreadGroupAffinity` become all 20) did not shorten the frame either: 44 turns of 6 s each way in one
+run (test 6), on minus off -0.4 ms (+-4.9), and the same 54.5 ms both ways once the scene had settled. The
+processor ran at 113% of its 2.3 GHz (2.6 GHz, every core busy) in Windows' "High performance" plan. The frame is
+the whole processor's: what makes it shorter here is less work in all threads, or a processor that does more of it
+(higher clock), not a better place for one thread.
+
+Less work, then. The same profile on the list threads: 18% waiting for lists, and 1.7 to 1.9% of each in Windows'
+`getenv`, called for every shader view the title makes (`descriptor::host::note_volume_view` read
+`LEONIDA_VOLUME_VIEWS` each time, behind the process's environment lock that the six threads share). It is read once
+now. Test 7 ran that build: once the scene had settled, 51.7 to 52.3 ms a frame in its turns with the old settings,
+against 54.0 to 55.0 in test 6 and about 53 in tests 4 and 5; in the direction of the change, but no larger than the
+difference between runs, so not proven by itself. The rest of the list threads' time is the translation itself
+(binding a draw's state 52%, its descriptor tables 13%) and NVIDIA's driver (15%).
+
+The title's writes to memory the card reads cost it too: per frame, about 810 first writes to blocks the runtime
+had made read-only took a fault each (8.8 ms of the title's threads), `VirtualProtect` took 4.2 ms and
+`GetWriteWatch` 8.5 ms in 245 calls (the A/B counters of test 6). Letting a block the title writes again soon rest
+longer before it is made read-only (`LEONIDA_GUARD_HOT=200`, renderer port 6, off by default and never measured
+here) did not lower the faults (850 against 867 a frame) and made the refreshes 1.2 ms longer: the frame +0.9 ms
+(+-26, 29 of 39 pairs of turns slower, test 7).
+
+The title's AMD-only `extrq`/`insertq` instructions (SSE4a, which Intel processors lack) raised an exception each
+time and were emulated (`console_insn.rs`): about 1,450 a second in run 3, nearly all at one place. Now the first
+fault at a place with the immediate form puts plain x86-64 code there (a jump to a stub that does the same with
+`movq`, shifts and `or`, flags and registers kept; `LEONIDA_PATCH_SSE4A=0` turns it off). In the training run below,
+14 places were replaced and the log's "console CPU instructions that fault, a second" showed 0 for them.
+
+## What was measured (2026-12-02)
+
+| Start | What happened |
+|---|---|
+| The launcher opened as administrator, Series S, DLSS ultra, FSR 3 frame generation | No pipelines were made before the start (a first start), so the world compiled them while it ran: 0 fps, 5.2 s a frame, the process at 29 GB of the 32 and 0.6 GB free, "Not Responding". NVIDIA's driver keeps an elevated program's shader cache in another folder (`play-nvidia.ps1` asks for a normal window). |
+| Normal window, same settings | 1,981 pipelines made before the start in 589 s (13 processes; median 1.2 s each, p90 13.9 s, longest 53 s), then the menu at 60 fps and 11.5 GB. Entering the world: an integer division by zero (0xc0000094) in the title's code right after the upscale dispatch, which ran at 640x360; the title had logged "Shipping FSR4 configuration mismatch: maxRenderSize must be 1280x720 ... received 640x360" at the start. |
+| Normal window, Series S at its own 720p (DLSS mode Default), FSR 3 | Into the world. The first minutes in a new place: 2.6 to 10 s a frame, 42.7 of 43.0 s of a frame's recording (all threads) spent waiting for pipelines made for the first time (`LEONIDA_PIPELINE_WAIT_MS` 10000 from the launcher). Between those waits, 72 to 115 ms a frame: 9 to 14 fps rendered, 17 to 28 shown with FSR 3. The process at 21 GB private, 26 GB in memory, 2.4 GB of the PC's RAM free, 9 GB left to commit. |
+| `BobsVI.bat`, the same settings and the profile (`LEONIDA_PIPELINE_WAIT_MS=1000`) | The 121 pipelines the start above made in the world were made before this one (84 s). Menu at 60 fps and 12.6 GB. 5.5 minutes in the world (the prison at the story's start, new places walked into): 16 fps rendered (median; 11 at the quarter, 19 at best), 31 shown with FSR 3; under 5 fps in 15% of the time, in three stretches (30 s on entering, then 10 and 10 s while a new room's pipelines were made, at about 1.1 s a frame) instead of minutes of 2.6 to 10 s frames. The process at 23.5 GB private at most, 2.2 GB of the PC's RAM free at least (Opera and Discord open), 40 of the 48 GB committed. |
+| Test 1: the `diag` build standing in the story's arrest cutscene (the save's start), with four thread switches turned on and off in turns of 4 s (`LEONIDA_AB`, 10 list threads with 4 parked by turns) | 5 minutes in the world: 64.3 ms a frame (15.6 fps) by the median of 57 windows; by minute 68.7, 64.8, 63.5, 47.6 and 73.8 ms. No switch moved the frame beyond its noise (below). The card was lost (0x887A0005) 5 min 9 s after the world appeared. |
+| Test 2: the `play` build (below), the profile, the same cutscene, no input | 60.0 ms a frame (16.7 fps), about 7% faster; by minute 62.4, 60.0, 56.6, 48.0 and 82.5 ms (the last minute was making new pipelines). The card was lost 5 min 12 s in, at the same moment of the cutscene as test 1. |
+| Run 3: `play`, the profile plus `LEONIDA_D3D12_DRED=light` | Past 7 min 22 s in the world without losing the card, with the same frame times as test 2 in the first 4 minutes. The thread map above is from this run. |
+| Training run: the `pgo` build (below), the profile | The opening credits, then a few minutes walking in the prison: 11 to 14 fps rendered (the instrumented build is slower by design), no lost card. The title asked for the Rockstar terms again and started from the credits: its saves had not been read (below). |
+| Tests 4 and 5: `turbo`, then `play`, the profile, the same saves put back before each, Enter from a file (`LEONIDA_KEYS_FILE`) and the same frame captures (`LEONIDA_CAPTURE`) in both, the arrest cutscene with no input | By minute (1 to 5 after the world appeared): turbo 61.8, 56.0, 60.9, 53.2, 52.8 ms; play 63.2, 57.3, 60.6, 53.2, 53.1 ms. The same frame. The list threads: turbo 237 ms of processor time a frame (8.99 us a call), play 266 ms (10.06 us). No lost card in either, both past 6 minutes (`LEONIDA_D3D12_DRED=light`). |
+| Timeline: `play`, the same saves and cutscene, `LEONIDA_TIMELINE` at 300 and 340 s and `LEONIDA_PROFILE` on our own threads only | The chain each present came out of, and where `leonida-submit` spends its time (above). |
+| Test 6: `play` with `LEONIDA_TITLE_CORES` switched every 6 s (`LEONIDA_AB=6,LEONIDA_TITLE_CORES`), the same saves and cutscene | By minute: 47.0, 65.8, 58.1, 62.7, 55.7, then 54.0 to 55.0 ms up to minute 9 (54.8 ms over the run, 18.2 fps rendered). The switch: -0.4 ms (+-4.9) over 44 pairs of turns, not beyond its noise. Past 9 minutes without losing the card; 17 `extrq`/`insertq` places replaced, 0 faults a second; the title saved its profile (`v7`) and the new code removed `v6`. |
+| Test 7: `play` with the shader-view switch read once (above), `LEONIDA_GUARD_HOT=200` switched every 6 s, the same saves and cutscene | By minute: 44.9, 61.7, 56.4, 58.2, 53.2, 52.3, 52.3, 52.0 ms (53.0 ms over the run, 18.9 fps rendered). `LEONIDA_GUARD_HOT`: +0.9 ms, not taken. No lost card; the profile saved and the old version removed again. |
+| A/B runs (20:08, 20:16, 20:32): `play`, the same saves and cutscene, switches by turns of 6 s, Enter at the account screen from `LEONIDA_KEYS_FILE` | 20:08: `LEONIDA_SUBMIT_SENDER`, taken. 20:16: `LEONIDA_ASK_GAP_KB` at 1 GiB, stopped early (the askings 49-61 ms a frame). 20:32, a new build with `LEONIDA_SUBMIT_CORE` and the frame-generation fix, four switches together (148 turns, 134 in the world): the core and the 256 KiB gap taken, the fix kept on, `LEONIDA_SUBMIT_FRAMES=2` not. The frame 51.9 ms by the median of the run's frame lines (19.3 fps rendered, about 38 shown), 49.8-50.9 ms in the turns with the core and the gap, 52.8 with none of the four. No lost card in any. (The settings, below.) |
+| Texture runs (18:05, 18:18): `play`, the profile plus `LEONIDA_NULL_SAMPLER_LINEAR=1` and the render-target reserve's switches, borderless full screen, the same saves, no input | 18:05 with `SETTLE_MS` alone: the reserve was never given up. 18:18 with the reserve at 1,536 MB: given up 14 s into the world, 1.3 GB more textures on the card, 54.1 ms a frame by the median (56.1 at 18:05). No lost card in either (the settings, above). |
+
+Saves: from 11:36 on, every read of the player's profile and every save of the story failed in the log with
+"game save ... os error 32". When a save replaces a version, the runtime removes the old one; on this PC Windows
+let `remove_dir_all` delete the files and then refused the emptied folder (os error 32, though no process held
+it; a plain `rmdir` took it at once), and the next read failed on that leftover. The title then asked for the
+terms again and could not save ("Não foi possível salvar"). Fixed in `xgamesave.rs`: a refused removal falls
+back to plain deletes, and a leftover old version no longer fails a read or a save (a warning says it stays). In
+tests 4 and 5 the title saved the profile once in each: the old code (play as it was) left the emptied `v6` behind,
+the new one (turbo) removed it.
+The saves as they were are kept in `%LOCALAPPDATA%\Leonida\d3d12\data\7952987A\saves-backup-1202`.
+
+## The settings it uses, and why
+
+- Series S, DLSS mode Default: the title renders its own 1280x720 and DLSS makes the 1920x1080 output. Lower modes
+  render less than that (ultra: 640x360), which the title's upscaler configuration refuses, and the start above
+  ended there. On this CPU the frame is the processor's, so fewer pixels do not make it faster.
+- FSR 3 frame generation (the RTX 3080 has no DLSS frame generation): twice the frames shown.
+- `LEONIDA_PIPELINE_WAIT_MS=1000` (profile): a frame waits 1 s at most for pipelines still being made, not 10; an
+  object whose pipeline is not ready shows up a moment later. Passes over the whole screen still wait up to 10 s.
+  While a new place's pipelines are made, frames take about 1.1 s (the budget is the frame's); a lower value (the
+  runtime's own default is 500, the F1 menu has 0 = skip) moves faster through those seconds with more objects
+  missing for a moment. Not measured yet.
+- `LEONIDA_COMMIT_FLOOR=1` (profile): host copies of textures not used for 2.5 s are let go while Windows has less
+  than 4 GB left to commit; above that it does nothing.
+- `LEONIDA_D3D12_DRED=light` (profile): the card was lost (0x887A0005, no driver reset in Windows' event log) 5 min
+  9 s and 5 min 12 s into the arrest cutscene in tests 1 and 2; with this switch, run 3 and tests 4 and 5 went past
+  it with the same frame times. Three runs of three, so a workaround that held, not a cause found.
+- The `play` build: the same runtime built with thin LTO and one code generation unit per crate (Cargo.toml's
+  `play` profile), into `d3d12\target\play`. About 7% shorter frames than `diag` (tests 1 and 2). BobsVI starts it
+  once it is built and falls back to `diag` otherwise; build it once with the launcher's Tools page ("Build the
+  faster runtime") or `d3d12\scripts\build-nvidia.ps1 -Profile play` (several minutes). Its first start makes its own
+  driver cache before the game opens (`warm.rs` marks each build folder apart), about 3,400 pipelines in 5 s.
+- Not the turbo build. It is the play build compiled for this processor (`-Ctarget-cpu=native`), without the
+  diagnostics build's counting allocator (feature `lean-alloc`) and from a record of which code ran in a start of an
+  instrumented build (profile-guided optimization): `d3d12\scripts\build-nvidia.ps1 -Profile pgo` (8 minutes), one
+  start with `scripts\play-d3d12.ps1 ... -Build pgo` (the record goes to `d3d12\target\pgo-data` every 30 s), then
+  `build-nvidia.ps1 -Profile turbo` (25 minutes; `llvm-tools` from rustup). Its list threads need 11% less
+  processor time, but the frame was not shorter (tests 4 and 5), so the launcher never picks it; start it by hand
+  with `-Build turbo`. Rebuild it after any change to the runtime: it is not rebuilt with play.
+- `LEONIDA_CARD_ROOM_FOR_TARGETS_MB=1536` with `LEONIDA_CARD_ROOM_FOR_TARGETS_SETTLE_MS=20000` (profile): the
+  textures that never loaded. The runtime keeps 3,072 MB of the card for render targets. Series S renders
+  1280x720 and its world's targets level off at 1.1-1.4 GB (234-266 MB before the world), so the rest stood empty
+  while textures waited. SETTLE_MS alone (run of 18:05) did nothing: it gives the reserve up only once the targets
+  hold half of it, and they never reached 1,536 MB. With the reserve at 1,536 MB (run of 18:18) it was given up 14 s
+  into the world, taken back each time a scene's targets grew by 64 MB, and given up again 20 s later. Same scene
+  (the save's boat ride), about 8 minutes into the world:
+
+  | | reserve 3,072 MB (18:05) | 1,536 MB, settles (18:18) |
+  |---|---|---|
+  | the game's textures with a copy on the card | 35,349, 2,601 MB | 55,861, 3,924 MB |
+  | the card in use (budget 9,285, texture line 80%: 7,428) | 6,158 MB | 7,414 MB |
+  | the game's textures still without a copy | 1,766 (3.9 GB) | 1,770 (3.8 GB) |
+  | frame, median of the 5 s samples in the world | 56.1 ms | 54.1 ms |
+
+  The textures now fill the card to the 80% line that FSR frame generation leaves (`LEONIDA_TEXTURE_ROOM_PERCENT`,
+  the launcher's share whenever frame generation is on). About 1,770 still wait, so passes still make none for lack
+  of room. The shore in the 18:18 capture is green and textured. The black banks of the 17:55 capture were another
+  stretch of the ride, so the two pictures are not the same view. Not raised past 80%: the rest is the card's
+  margin for what is made without a room test.
+- `LEONIDA_NULL_SAMPLER_LINEAR=1` (profile): a sampler slot the game never described reads through a linear stand-in
+  instead of a point one, which makes stair-steps and colour bands. No harm seen in the two runs that had it; how
+  often such a slot is read is not counted, so what it fixes is not measured.
+- `LEONIDA_FULLSCREEN=1` in the F1 menu's file (`d3d12\leonida-settings.txt`), not the profile, so that F1
+  (FULLSCREEN (NO BORDER)) can still change it: the window borderless over the 1920x1080 screen from the start;
+  Alt+Enter switches while it runs.
+- The title's own UI resolution (2560x1440 in its `settings.xml`) is left alone: the HUD and minimap came out at
+  the right size in the 1920x1080 picture. `LEONIDA_OUTPUT` would write it, but it also patches the title's
+  largest output mode (experimental in the loader's `hooks.rs`).
+- Keyboard and mouse are built in, laid out as in GTA V on PC (table in `d3d12/README.md`, "Keyboard and mouse"):
+  click the window once to give it the mouse, Esc frees it.
+- `LEONIDA_SUBMIT_SENDER=1` (profile): the finished lists go to the driver (`ExecuteCommandLists`, 5-6 ms a frame
+  in the city) from a thread of their own (`leonida-send`) while `leonida-submit`, the frame's wall, prepares the
+  next submission. A/B in turns of 6 s, the same saves and cutscene (run of 20:08, 27 pairs of turns in the world):
+  the submitting thread's work per 1,000 draws -0.59 ms by the median (mean -2.33, standard error 0.88, 21 of 27
+  lower) and the frame's median per 1,000 draws -0.47 (20 of 27 lower). The scene's draws moved from 1,250 to 4,200
+  a frame between turns, so the times are compared per draw; at 4,000 draws it is about 2 ms a frame. The sender
+  worked 6.2 ms a frame in the city and waited 0.3.
+- `LEONIDA_SUBMIT_CORE=1` (profile; new, `crates/leonida-gpu/src/cores.rs`): `leonida-submit` gets a physical core of
+  its own. The last core's two logical processors (18 and 19) are taken out of the process's default CPU sets and
+  the submitting thread is given the first; the title's threads keep their own masks (logical processors 0-13).
+  Before, nothing chose where it ran on this processor, whose cores are all alike, and the other half of its core
+  was mostly busy with list translation, helpers and landing. A/B in turns of 6 s with three other switches (run of
+  20:32, 66 pairs in the world): the submitting thread's work -3.27 ms a frame by the median (mean -4.13, standard
+  error 0.78, 57 of 66 lower), the frame -1.18 ms (mean -2.24 +-0.98, 47 of 66 lower).
+- `LEONIDA_ASK_GAP_KB=256` (profile): the write watch is asked about a submission's ranges together when they lie
+  closer than 256 KiB, not 8 MiB (the default). What an asking costs here is the pages it finds written and resets
+  (about 4 us each), the title's own pages between the ranges among them, not the call. At 1 GiB (run of 20:16) the
+  askings fell from 220 to 60 a frame but found 11,400 to 13,200 written pages instead of 1,100 to 1,500 and took
+  49 to 61 ms a frame instead of 7 to 9.5. At 256 KiB (run of 20:32, 66 pairs): 393 calls a frame instead of 249,
+  678 fewer pages found, the askings -1.30 ms a frame (63 of 66 lower), the submitting thread's work -0.78 ms by
+  the median (46 of 66 lower), the frame -0.45 ms (44 of 66 lower).
+- FSR 3 frame generation no longer turns itself off every few frames (new, on by default,
+  `LEONIDA_FG_TAG_AT_SUBMIT=0` goes back; `crates/leonida-gpu/src/fg.rs`, `Deferring`). Lists are recorded by the
+  list threads as the title records them, while presents are served later on the submitting thread, which is a
+  frame behind on this PC. The upscale of the next frame was often recorded before the present of the current one:
+  that present took the next frame's numbers and the following present found none and was shown without a
+  generated frame. It shows as judder (two pictures from one present, one from the next) and could hand
+  FidelityFX another frame's inputs. The upscale's numbers now go over when its list is submitted, in order with
+  the presents, as the G-buffer pass's already did. In the 20:32 run, presents with generation off in the world:
+  16% by the median of the turns without the fix (22% in all), 0 in 66 of the 72 turns with it (7.6% in all,
+  nearly all in the loading before the world and one scene change). No change in frame time (+0.30 ms, 29 of 65
+  lower: noise).
+- Not `LEONIDA_SUBMIT_FRAMES=2` (the title two frames ahead of the submitting thread instead of one): +0.27 ms
+  by the median in the same run (28 of 68 lower).
+- Not `LEONIDA_TITLE_CORES=all` (test 6: no shorter frame); the title keeps its own masks.
+- Not `LEONIDA_GUARD_HOT` (test 7: +0.9 ms a frame, the faults it is for did not go down).
+- The list threads stay at the launcher's 6. Measured by turns of 4 s in test 1 (frame time with the switch on
+  minus off, median and spread): 10 threads with 4 parked against 6, -0.22 ms (+-1.04); half the processors
+  refreshing copies (`LEONIDA_WIDE_HALF`), -2.79 (+-4.17); wider record pools (`LEONIDA_RECORD_THREADS_WIDE`), -0.03
+  (+-0.02); wider view pools, too few turns to tell. None is beyond its noise, so the profile names none.
+
+## What else helps on this PC
+
+- Open BobsVI with a plain double-click, never "Run as administrator". The launcher and `play-d3d12.ps1` warn.
+- Close Opera and Discord before playing (2.6 and 1.2 GB when measured).
+- Keep the page file able to grow: RAM plus 16 GB is a 48 GB commit limit at first, and the process reaches 40 to
+  46 GB in long sessions (`d3d12/docs/findings.md`); at the limit the game stops. `Setup.bat` offers a page file
+  Windows manages (administrator rights, then a restart).
+- Hardware, by the README's measurements of the same runtime: the card in the x16 slot (the card says x16 and runs
+  at x8: the runtime moves tens of MB a frame between the PC and the card, and the README measured 34 against 50 ms
+  of CPU work a frame between a fast and a narrow link). Two more memory modules in the empty A1 and C1 slots
+  (same kind, JHD3600U1616JG or alike) give quad channel and 64 GB: more room before the commit limit and more
+  bandwidth for a processor-bound frame. Not measured on this PC. The processor itself: the frame is the work of
+  all its threads together and it ran at 2.6 GHz with every core busy (test 6), so a processor for the same socket
+  (LGA 2011-3) with a higher clock does more of it each second; no setting of the runtime found here did. Not
+  measured either.
+- The first sessions are the slowest: every pipeline made in the game is kept in NVIDIA's cache and made before the
+  next start (`warm --used`), so the waits above happen once per place.
+- Done on 2026-12-02 (18:44-19:43, with the user's OK): NVIDIA's "Shader Cache Size" set to unlimited (NVIDIA App,
+  Graphics, Global settings; it was the driver's default), then one start with `-PrecompileAll` and the BobsVI
+  profile. Every pipeline the title had created in earlier runs went into the driver's cache: 84,957 made in 3,524 s
+  (13 processes; median 7.5 ms, p90 1.6 s, the longest 68 s), 7 without a host pipeline, no process lost. This
+  game's driver cache came to 8.0 GB in 22 files; no file reached the old 4 GB line. Places not seen yet should no
+  longer wait for their pipelines, which `LEONIDA_PIPELINE_WAIT_MS=1000` otherwise skips for a moment. Not measured
+  in the game yet. Run it again (the launcher's "Precompile every pipeline") only after a driver update or a change
+  of the runtime; otherwise the normal start's `warm --used` is enough.

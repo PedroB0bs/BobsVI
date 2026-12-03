@@ -1,0 +1,70 @@
+# BobsVI: the settings of this PC, applied by the BobsVI launcher (BobsVI.bat) through
+# scripts\play-d3d12.ps1 -SettingsFile profiles\bobsvi.txt. One LEONIDA_NAME=value a line; # starts a comment.
+# They win over the F1 menu's saved values. Delete a line to go back to the runtime's default.
+#
+# The PC: Intel Xeon E5-2650 v3 (10 cores, 20 threads, 2.3 GHz), GeForce RTX 3080 10 GB in a PCIe x8 slot without
+# resizable BAR, 32 GB of RAM in dual channel, Windows 10. Measured on 2026-12-02 (docs/bobsvi.md).
+
+# A safety net for 32 GB: when Windows has less than 4 GB left to commit, host copies of textures the card has not
+# used for 2.5 s are let go, instead of Windows refusing the next allocation and the game stopping. Above that it
+# does nothing (d3d12/crates/leonida-gpu/src/resource.rs, commit_floor; measured in d3d12/docs/findings.md).
+LEONIDA_COMMIT_FLOOR=1
+
+# How long a frame may wait for pipelines that are still being made (the launcher's 10000 ms keeps every object
+# drawn, but on this CPU a new pipeline takes 1.2 s on average and up to 54 s: the first minutes in a new place
+# stood at 2.6 to 10 s a frame, 42.7 of 43.0 s of recording spent waiting, run of 2026-12-02 10:40). At 1000 a
+# frame waits 1 s at most and objects whose pipeline is not done yet show up a moment later. Passes over the
+# whole screen still wait up to 10 s (LEONIDA_SCREEN_WAIT_MS), so lighting and the picture are not left out.
+# The F1 menu calls it SHADER WAIT MS.
+LEONIDA_PIPELINE_WAIT_MS=1000
+
+# The card's breadcrumbs after every command, not only the faulting address (the launcher's 'faults'). Standing in
+# the story's arrest cutscene from the save, the card was lost (0x887A0005, no driver reset in Windows' log) 5 min 9 s
+# and 5 min 12 s into the world in two runs with 'faults'; with 'light' the same cutscene went past 7 min, and its
+# first four minutes took the same frame times (60.2/62.1/59.9/49.9 ms against 62.4/60.0/56.6/48.0). The breadcrumbs
+# cost the card time, which this card has to spare (4-66% busy). If the card is lost anyway, the log names the list
+# and the command it stopped at. Runs of 2026-12-02 12:41, 12:53 and 13:05; with 'light', two more past 6 min at
+# 15:01 and 15:12 (docs/bobsvi.md).
+LEONIDA_D3D12_DRED=light
+
+# Room for textures: the textures that never load. The runtime keeps 3 GB of the card for the game's render
+# targets (LEONIDA_CARD_ROOM_FOR_TARGETS_MB, 3072). Series S renders 1280x720, and its world's targets level off at
+# 1.1-1.4 GB (234-266 MB before the world), so 1.7 GB stood empty while textures waited: 1,766 of the game's
+# textures (3.9 GB) had no copy on the card and 7,952 texture passes made none for lack of room in 8 minutes, with
+# 6.2 of the 9.3 GB in use (runs of 2026-12-02 17:55 and 18:05). The reserve here is 1.5 GB. With SETTLE_MS, once
+# the targets hold half of it or more and have not grown by 64 MB for 20 s, none is kept; 64 MB of new targets
+# bring it back (d3d12/README.md; resource.rs, targets_room_kept). SETTLE_MS alone did nothing at 3072: the
+# targets never reached half of it. With both (run of 18:18, same scene): 3,924 MB of the game's textures on the
+# card instead of 2,601 MB (20,500 more), the card at 7.4 GB (the 80% line FSR frame generation leaves), and the
+# frame 54.1 ms by the median instead of 56.1.
+LEONIDA_CARD_ROOM_FOR_TARGETS_MB=1536
+LEONIDA_CARD_ROOM_FOR_TARGETS_SETTLE_MS=20000
+
+# A sampler slot the game never described is read through a stand-in sampler. The default stand-in is a point
+# sampler, which makes stair-steps and colour bands where the game wanted smooth filtering (the "oil painting"
+# look of some runs). Linear reads it smoothly. The F1 menu calls it LINEAR STAND-IN SAMPLER
+# (descriptor/host.rs, null_sampler).
+LEONIDA_NULL_SAMPLER_LINEAR=1
+
+# The thread that prepares submissions (leonida-submit) is this PC's wall: it works 44-65 ms of a 47-69 ms frame
+# while the card stands idle 17-25 ms a frame behind it. With this, handing the finished lists to the driver
+# (ExecuteCommandLists, 5-6 ms a frame in the city) goes to a thread of its own (leonida-send) while the next
+# submission is prepared. A/B in turns of 6 s, same cutscene, run of 2026-12-02 20:08 (27 pairs): the submitting
+# thread's work per 1000 draws -0.59 ms by the median (mean -2.33 +-0.88, 21 of 27 lower), the frame's median per
+# 1000 draws -0.47 (20 of 27 lower): about 2 ms a frame at 4,000 draws (host.rs, send_late).
+LEONIDA_SUBMIT_SENDER=1
+
+# The same thread on a physical core of its own: the last core's two logical processors (18 and 19 here) are
+# taken out of the process's default CPU sets, and leonida-submit is given the first; the title's threads keep
+# their own masks (0-13). Without it the other half of its core was mostly busy with list translation, helpers
+# and landing. A/B in turns of 6 s with three other switches, same cutscene (run of 2026-12-02 20:32, 66 pairs):
+# the submitting thread's work -3.27 ms a frame by the median (mean -4.13 +-0.78, 57 of 66 lower), the frame
+# -1.18 ms (mean -2.24 +-0.98, 47 of 66 lower); the write-watch askings alone 0.9 ms faster (cores.rs).
+LEONIDA_SUBMIT_CORE=1
+
+# A submission's write-watch ranges are asked about together when closer than 256 KiB, not 8 MiB: more kernel
+# calls (393 against 249 a frame) but 678 fewer written pages found and reset in between (the title's own), which
+# is what an asking costs here. Same run, 66 pairs: the askings -1.30 ms a frame (63 of 66 lower), the submitting
+# thread's work -0.78 by the median (46 of 66 lower), the frame -0.45 (44 of 66 lower). 1 GiB (run of 20:16)
+# was 49-61 ms of askings a frame against 7-9.5 (watch.rs, ahead_gap).
+LEONIDA_ASK_GAP_KB=256
