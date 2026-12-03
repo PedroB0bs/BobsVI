@@ -313,6 +313,11 @@ The saves as they were are kept in `%LOCALAPPDATA%\Leonida\d3d12\data\7952987A\s
   Again on 2026-12-03 03:32, in the world with FSR 3's presenter asleep, turns of 10 s, 30 pairs each after the place
   had loaded: `LEONIDA_WIDE_HALF` (10 helpers instead of 5) +0.30 ms by the median, 9 of 30 lower: a little worse;
   `LEONIDA_VIEW_THREADS_WIDE` +0.12, 13 of 30 lower: nothing. Both stay off.
+- Host lists that keep the room of their steps and sets across resets (tried as `LEONIDA_LIST_ROOM` on 2026-12-03
+  04:55, not kept): growing the set of deferred refreshes was a tenth of the buffer views' pass ahead of a frame in
+  the profile of 04:32, but switched every 10 s, 17 steady pairs, the frame +0.00 ms by the median (8 of 17 lower),
+  the submitting thread +0.05. That pass stays at about 5 ms a frame, 4 of them waited for by the line; most of it
+  is reading the heap's slots and making the host's buffer views, already spread over the view threads.
 
 ## What else helps on this PC
 
