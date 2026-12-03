@@ -444,21 +444,32 @@ impl Menu {
     }
 
     /// Starts play.ps1 again in a new console, a few seconds on, and ends this run.
+    ///
+    /// BobsVI: when `LEONIDA_MENU_PLAY` names an exe (`bobsvi.exe`, which started this run in Rust
+    /// instead of PowerShell), that exe is started directly, its arguments `LEONIDA_MENU_ARGS`
+    /// split on U+001F (so that no quoting is needed); it waits the few seconds itself
+    /// (`bobsvi play --menu-restart`).
     fn restart(&mut self) {
         use std::os::windows::process::CommandExt;
         let Some(play) = std::env::var_os("LEONIDA_MENU_PLAY") else {
             self.note = "SAVED. RESTART PLAY.PS1 YOURSELF".to_owned();
             return;
         };
-        let play = play.to_string_lossy().replace('\'', "''");
         let args = get("LEONIDA_MENU_ARGS");
-        let command = format!("Start-Sleep 3; & '{play}' {args}");
         const CREATE_NEW_CONSOLE: u32 = 0x10;
-        match std::process::Command::new("powershell.exe")
-            .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &command])
-            .creation_flags(CREATE_NEW_CONSOLE)
-            .spawn()
-        {
+        let exe = std::path::Path::new(&play).extension().is_some_and(|e| e.eq_ignore_ascii_case("exe"));
+        let (mut started, command) = if exe {
+            let mut started = std::process::Command::new(&play);
+            started.args(args.split('\u{1f}').filter(|a| !a.is_empty()));
+            (started, format!("{} {}", play.to_string_lossy(), args.replace('\u{1f}', " ")))
+        } else {
+            let play = play.to_string_lossy().replace('\'', "''");
+            let command = format!("Start-Sleep 3; & '{play}' {args}");
+            let mut started = std::process::Command::new("powershell.exe");
+            started.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &command]);
+            (started, command)
+        };
+        match started.creation_flags(CREATE_NEW_CONSOLE).spawn() {
             Ok(_) => {
                 tracing::info!(command, "settings menu: restarting");
                 // Ended at once: std::process::exit runs the DLLs' unloading, and with Streamline

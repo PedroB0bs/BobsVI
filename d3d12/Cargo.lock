@@ -99,6 +99,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "bobsvi"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bobsvi-glyphs",
+ "bobsvi-setup",
+ "clap",
+ "tempfile",
+ "windows-sys",
+]
+
+[[package]]
+name = "bobsvi-glyphs"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+ "zlib-rs",
+]
+
+[[package]]
+name = "bobsvi-setup"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "tempfile",
+ "windows-sys",
+ "zlib-rs",
+]
+
+[[package]]
 name = "bstr"
 version = "1.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

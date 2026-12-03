@@ -1,5 +1,5 @@
 //! `mods\<name>\mod.json` as the Lua runtime reads it: the same files the mod
-//! manager (`tools/leonida_mods.py`) lists. A Lua mod has `"script":
+//! manager (the Mods page of `bobsvi`) lists. A Lua mod has `"script":
 //! "main.lua"` next to the manifest; `"enabled"` is true unless it says
 //! otherwise; `"name"` is shown in logs.
 

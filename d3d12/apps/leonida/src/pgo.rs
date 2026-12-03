@@ -1,5 +1,5 @@
 //! BobsVI: the instrumented build that teaches the turbo build (feature `pgo-dump`, built by
-//! `scripts\build-nvidia.ps1 -Profile pgo` with `-Cprofile-generate`).
+//! `bobsvi build --profile pgo` with `-Cprofile-generate`).
 //!
 //! LLVM's profiler writes its counters at a clean exit only. A lost card ends the process
 //! through the runtime's own failure path, and the title may end it too, so that write can be

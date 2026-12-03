@@ -99,7 +99,7 @@ impl Default for GraphicsState {
 /// - `1`: those of every program (the launcher's setting until 2026-11-27).
 /// - a list (`PS_Composite,6318f669e4f17d65`): those of the programs whose
 ///   container holds one of the names, or whose hash is one of the 16 digits
-///   (`scripts/play-nvidia.ps1` sets `PS_Composite`).
+///   (`bobsvi play` sets `PS_Composite`).
 ///
 /// What it was for: the posterized picture of the merged renderer. The tonemap
 /// (`PS_CompositeNMB`) reads 33^3 identity grading tables at a log-encoded

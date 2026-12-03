@@ -1,7 +1,7 @@
 //! Leonida: button prompts that follow a device switch during play (`LEONIDA_PROMPTS_LIVE`, on unless `0`).
 //!
 //! The title reads its glyph movie once, so a movie of one family fixes the prompts to the device in use at start.
-//! The live movie (`tools/live_prompt_glyphs.py`, built on the player's PC over the title's own) carries a pad set and
+//! The live movie (`bobsvi glyphs`, built on the player's PC over the title's own) carries a pad set and
 //! the keyboard set in every sprite, and adds to the title's ActionScript five static `Number` slots in a row on its
 //! document class, `lnLo, lnFamily, lnHi, lnMade, lnShown`, and code that shows the keyboard pieces of a prompt while
 //! `lnFamily` is 2 (the [`Family`] code of the keyboard and mouse) and the pad pieces otherwise: when the prompt is
@@ -37,7 +37,7 @@ use std::time::{Duration, Instant};
 
 use crate::modules::gameinput::Family;
 
-/// `lnLo`'s value: the bytes `LEONIDA1` read as a big-endian u64, as `tools/live_prompt_glyphs.py` has it.
+/// `lnLo`'s value: the bytes `LEONIDA1` read as a big-endian u64, as `bobsvi glyphs` (crates/bobsvi-glyphs) has it.
 pub const SENTINEL_LOW: u64 = 0x4C45_4F4E_4944_4131;
 /// `lnHi`'s value (`LEONIDA2`).
 pub const SENTINEL_HIGH: u64 = 0x4C45_4F4E_4944_4132;

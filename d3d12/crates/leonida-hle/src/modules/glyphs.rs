@@ -6,9 +6,9 @@
 //! | family | movie | built by |
 //! |---|---|---|
 //! | Xbox | the title's own (the read goes to the archive) | |
-//! | PlayStation | `ps_prompt_glyphs.gfx`, or `LEONIDA_PS_GLYPHS` | `tools/ps_prompt_glyphs.py` |
-//! | keyboard and mouse | `pc_prompt_glyphs.gfx`, or `LEONIDA_PC_GLYPHS` | `tools/pc_prompt_glyphs.py` |
-//! | PlayStation or keyboard, following a switch | `ps_live_prompt_glyphs.gfx`, or `LEONIDA_PS_LIVE_GLYPHS` | `tools/live_prompt_glyphs.py` |
+//! | PlayStation | `ps_prompt_glyphs.gfx`, or `LEONIDA_PS_GLYPHS` | `bobsvi glyphs` |
+//! | keyboard and mouse | `pc_prompt_glyphs.gfx`, or `LEONIDA_PC_GLYPHS` | `bobsvi glyphs` |
+//! | PlayStation or keyboard, following a switch | `ps_live_prompt_glyphs.gfx`, or `LEONIDA_PS_LIVE_GLYPHS` | `bobsvi glyphs` |
 //!
 //! How the swap finds the stream without the archive's table of contents (encrypted, and not used by this port):
 //! the title asks DirectStorage for a zlib request on the archive's file at the stream's offset, with the inflated
@@ -27,7 +27,7 @@
 //!
 //! Following a switch during play ([`live`], `LEONIDA_PROMPTS_LIVE`, on unless `0`): unless `LEONIDA_PROMPTS` forces
 //! a family, a PlayStation pad or the keyboard and mouse at the read is served `ps_live_prompt_glyphs.gfx` (or
-//! `LEONIDA_PS_LIVE_GLYPHS`, by `tools/live_prompt_glyphs.py`), which holds the PlayStation and the keyboard set and
+//! `LEONIDA_PS_LIVE_GLYPHS`, by `bobsvi glyphs`), which holds the PlayStation and the keyboard set and
 //! shows the one [`live`] writes into it. With the keyboard at the read, `LEONIDA_PROMPTS_PAD=xbox` -- or an Xbox pad
 //! already connected when `LEONIDA_PROMPTS_PAD` is unset -- keeps the keyboard movie instead (the pad half of the live
 //! movie is PlayStation). An Xbox pad keeps the title's own movie. When the live movie is missing or not usable, the
@@ -63,21 +63,21 @@ pub static PLAYSTATION: Set = Set {
     label: "PlayStation",
     file: "ps_prompt_glyphs.gfx",
     variable: "LEONIDA_PS_GLYPHS",
-    tool: "tools/ps_prompt_glyphs.py",
+    tool: "bobsvi glyphs (BobsVI runs it before every start)",
 };
 
 pub static KEYBOARD: Set = Set {
     label: "keyboard",
     file: "pc_prompt_glyphs.gfx",
     variable: "LEONIDA_PC_GLYPHS",
-    tool: "tools/pc_prompt_glyphs.py",
+    tool: "bobsvi glyphs (BobsVI runs it before every start)",
 };
 
 pub static PLAYSTATION_LIVE: Set = Set {
     label: "PlayStation and keyboard (live)",
     file: "ps_live_prompt_glyphs.gfx",
     variable: "LEONIDA_PS_LIVE_GLYPHS",
-    tool: "tools/live_prompt_glyphs.py",
+    tool: "bobsvi glyphs (BobsVI runs it before every start)",
 };
 
 /// The live set for the family at the read, when following a switch is on and no family is forced.

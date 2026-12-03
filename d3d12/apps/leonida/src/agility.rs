@@ -6,7 +6,7 @@
 //! refused and the title closes within seconds. Microsoft's D3D12 Agility SDK
 //! fixes that: an executable that exports `D3D12SDKVersion` and
 //! `D3D12SDKPath` gets the newer `D3D12Core.dll` from that folder, where its
-//! version is newer than Windows' own (`scripts\get-d3d12.ps1` fetches it).
+//! version is newer than Windows' own (`bobsvi get-d3d12` fetches it).
 //!
 //! The version asked for has to match the file: a `D3D12Core.dll` of another
 //! version than the one asked for makes Windows refuse Direct3D 12 altogether
@@ -19,7 +19,7 @@
 //! before `main`, and the value set here would come too late.
 //!
 //! Ported from trustno1-coder/VIctory-NVIDIA (GPL-3.0-or-later: `main.rs`,
-//! `build.rs` and `scripts/get-d3d12.ps1` of v2026.11.27.9, commits 10862a6,
+//! `build.rs` and the old `scripts/get-d3d12.ps1` of v2026.11.27.9, commits 10862a6,
 //! e69e39c, f3534e6 and 0f0ada1 there), where it was measured on Windows 10
 //! 22H2 and on Windows 11 22H2 and 25H2.
 
