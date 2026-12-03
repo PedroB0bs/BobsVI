@@ -1,4 +1,4 @@
-# Leonida — Guia rápido (`pt-BR`)
+# BobsVI — Guia rápido (`pt-BR`)
 
 > [!NOTE]
 > A documentação em inglês ([`README.md`](../../../README.md), [`CONTRIBUTING.md`](../../../CONTRIBUTING.md) e
@@ -6,9 +6,9 @@
 > configuração, compilação e execução (sincronizado com o commit `b1619e0a`). Para o status atualizado diariamente e
 > notas técnicas detalhadas, consulte o [`README.md`](../../../README.md).
 
-## O que é o Leonida
+## O que é o BobsVI
 
-O Leonida é um projeto de recompilação estática do **Grand Theft Auto VI (Xbox Series)** para rodar nativamente no
+O BobsVI é um projeto de recompilação estática do **Grand Theft Auto VI (Xbox Series)** para rodar nativamente no
 Windows, construído **no seu próprio PC a partir da sua própria cópia**. Como a CPU do Xbox Series é x86-64, o
 código do jogo é carregado e executado nativamente enquanto o software de sistema do console é reimplementado. Os
 shaders RDNA2 pré-compilados são traduzidos para o backend gráfico do host e os modelos, texturas e áudios são lidos
@@ -28,7 +28,7 @@ diretamente do seu pacote.
 O projeto mantém **dois runtimes**:
 
 - **Runtime Direct3D 12 ([`d3d12/`](../../../d3d12/README.md)) — jogável no mundo aberto no Windows (NVIDIA e AMD):**
-  executável `leonida.exe` (derivado do VIctory) iniciado pelo **`Launcher.bat`** ou por `scripts/play-d3d12.ps1`.
+  executável `bobsvi-runtime.exe` (derivado do VIctory) iniciado pelo **`Launcher.bat`** ou por `scripts/play-d3d12.ps1`.
   Carrega um save no mundo aberto com controle do personagem (controle Xbox/PlayStation ou teclado e mouse), som, HUD,
   mapa, menu de pausa, DLSS opcional e menus internos (`F1` configurações, `F3` métricas, `F4` menu).
 - **Runtime recompilado com camada D3D12 → Vulkan ([`runtime/`](../../../runtime/README.md)) — ainda não jogável:**
@@ -67,8 +67,8 @@ Se o objetivo é **jogar no Windows com o runtime Direct3D 12 (`d3d12/`)**:
    escalonando a imagem na tela.
 5. **Só no Windows 10:** execute uma vez `d3d12\Get-D3D12.cmd`. O Direct3D 12 do próprio Windows 10 para no shader
    model 6.5 e recusa os shaders traduzidos (o jogo fecha em segundos); ele baixa o runtime mais novo da Microsoft
-   (D3D12 Agility SDK, ~22 MB do nuget.org) para junto do `leonida.exe`.
-6. Dê duplo clique em **`Launcher.bat`** (no Linux: `python3 tools/leonida_launcher.py`, requer `python3-tk`), informe
+   (D3D12 Agility SDK, ~22 MB do nuget.org) para junto do `bobsvi-runtime.exe`.
+6. Dê duplo clique em **`Launcher.bat`** (no Linux: `python3 tools/bobsvi_launcher.py`, requer `python3-tk`), informe
    a pasta da sua cópia em *Settings* e clique em **PLAY**. Veja [`docs/launcher.md`](../../launcher.md) e
    [`d3d12/README.md`](../../../d3d12/README.md).
 
@@ -81,7 +81,7 @@ Pelo terminal PowerShell, o launcher chama [`scripts/play-d3d12.ps1`](../../../s
 
 Opções úteis: `-SeriesS` (perfil Series S, mais leve que o padrão Series X), `-Dlss quality|balanced|performance|ultra`,
 `-FrameGen 2`, `-RayTracing` (mais lento; compila mais pipelines na primeira visita), `-NoPrecompile` (pula o
-pré-aquecimento de shaders) e `-Log` (grava o log em `%LOCALAPPDATA%\Leonida\logs`).
+pré-aquecimento de shaders) e `-Log` (grava o log em `%LOCALAPPDATA%\BobsVI\logs`).
 
 ## Pré-requisitos do pipeline completo (`make_game.py` e runtime Vulkan)
 
@@ -139,7 +139,7 @@ compara sua máquina com perfis de referência (estimativa aproximada, não é u
 
 O script localiza automaticamente sua cópia (Downloads, Desktop, Documentos — inclusive pastas redirecionadas como
 OneDrive —, Games, pasta do usuário e raiz dos discos até dois níveis), valida pré-requisitos e espaço livre de uma
-só vez e grava o port em `Documents\Leonida`. Se o build for interrompido, execute novamente para continuar de onde
+só vez e grava o port em `Documents\BobsVI`. Se o build for interrompido, execute novamente para continuar de onde
 parou.
 
 ### Espaço em disco e distribuição entre unidades
@@ -150,7 +150,7 @@ O build usa três pastas, e cada uma pode ficar em um disco diferente:
 |---|---|---|---|---|
 | Seu pacote | `--game` | Sua cópia do jogo (somente leitura, nunca modificada) | Original | Sim, no local (`game_path.txt`) |
 | Trabalho | `--work` (padrão `<out>\work`) | `shaders` (extraídos, desmontados e traduzidos) e `assets` (exportações) | ~30 GB + ~370 GB | Apenas `shaders\spirv` (`shader_path.txt`) |
-| Port | `--out` (padrão `Documents\Leonida`) | `gta6rt.exe`, DLLs, arquivos de caminho, cache de pipelines e `overlay` | Pequeno | Sim |
+| Port | `--out` (padrão `Documents\BobsVI`) | `gta6rt.exe`, DLLs, arquivos de caminho, cache de pipelines e `overlay` | Pequeno | Sim |
 
 A checagem de espaço livre verifica apenas o disco de `--work`. Nada em `<work>\assets` é lido durante o jogo; com um
 SSD pequeno, mantenha o runtime e os shaders no SSD (~30 GB) e coloque as exportações de assets em um HD separado em
@@ -158,9 +158,9 @@ duas execuções:
 
 ```powershell
 # No SSD: pacote, port e shaders traduzidos (~30 GB de trabalho)
-python -I make_game.py --game "S:\Games\package" --out "S:\Games\Leonida" --work "S:\Games\Leonida\work" --stages check,shaders,runtime,pipelines
+python -I make_game.py --game "S:\Games\package" --out "S:\Games\BobsVI" --work "S:\Games\BobsVI\work" --stages check,shaders,runtime,pipelines
 # No HD: exportação de assets (~370 GB), usada apenas pelas ferramentas de assets
-python -I make_game.py --game "S:\Games\package" --out "S:\Games\Leonida" --work "H:\leonida-assets" --stages check,assets
+python -I make_game.py --game "S:\Games\package" --out "S:\Games\BobsVI" --work "H:\bobsvi-assets" --stages check,assets
 ```
 
 Se a unidade do pacote for somente leitura, passe `--overlay <pasta gravável>` ao iniciar o `gta6rt` (`--overlay` é
@@ -175,7 +175,7 @@ python -I make_game.py --find                          # lista as cópias encont
 python -I make_game.py --pick                          # escolhe a pasta do jogo em uma janela de diálogo
 python -I make_game.py --check                         # verifica os arquivos do jogo sem compilar
 python -I make_game.py --check --full-check            # também compara o SHA-256 de cada arquivo (lento)
-python -I make_game.py --game "D:\caminho\do\pacote" --out "D:\Games\Leonida" --work "E:\leonida-work"
+python -I make_game.py --game "D:\caminho\do\pacote" --out "D:\Games\BobsVI" --work "E:\bobsvi-work"
 python -I make_game.py --stages shaders,assets         # executa apenas os estágios escolhidos
 python -I make_game.py --game "D:\caminho\do\pacote" --wav  # também decodifica Ogg Opus para PCM WAV (grande)
 python -I make_game.py --wave64-emulate off            # auto (padrão), on ou off; veja abaixo
@@ -184,7 +184,7 @@ python -I make_game.py --wave64-emulate off            # auto (padrão), on ou o
 **Ordem dos estágios e interface:** `check` roda sempre primeiro; em seguida, quando selecionados, `shaders`, `assets`
 e `runtime` rodam em paralelo (são independentes). `pipelines` inicia assim que os shaders traduzidos estiverem
 prontos (e após o rebuild de `vk_pipeline_check`, quando `runtime` está incluído), gravando `pipeline_cache.bin` em
-`--out`. Em terminal interativo, a tela LEONIDA permite configurar `--jobs` e alternar logs por estágio (`1`–`4` /
+`--out`. Em terminal interativo, a tela BOBSVI permite configurar `--jobs` e alternar logs por estágio (`1`–`4` /
 `Tab`); logs completos ficam em `work/logs/`. Use `--no-tui` para saída simples no console.
 
 - **`--wave64-emulate`**: traduz shaders compute/mesh wave64 para funcionarem de forma exata em GPUs de 32 lanes
@@ -231,8 +231,8 @@ O script copia `gta6rt.exe` e `gta6rt_tls_host.dll` para `--out` e gera `gta6rt.
 binário indicado em `WINE` — no Proton, seu `files/bin/wine`). Para inspecionar e iniciar:
 
 - `<out>/gta6rt.sh --dry-run` (inspeciona imports), `<out>/gta6rt.sh --init` (testa TLS e inicialização de DLLs) e
-  `<out>/gta6rt.sh --run` (execução usando `game_path.txt`, `overlay` e `LEONIDA_D3D12=vulkan`).
-- Com `LEONIDA_D3D12=vulkan`, o runtime lê os shaders de `shader_path.txt` (ou da pasta definida em `LEONIDA_SHADERS`).
+  `<out>/gta6rt.sh --run` (execução usando `game_path.txt`, `overlay` e `BOBSVI_D3D12=vulkan`).
+- Com `BOBSVI_D3D12=vulkan`, o runtime lê os shaders de `shader_path.txt` (ou da pasta definida em `BOBSVI_SHADERS`).
 - Ao usar `tools/pe_inspect.py` no Linux, defina `WINEPREFIX` para o prefixo do loader (ou `~/.wine`) para classificar
   DLLs de sistema corretamente.
 
@@ -245,7 +245,7 @@ binário indicado em `WINE` — no Proton, seu `files/bin/wine`). Para inspecion
 - **Erro de `D3D12_ROOT_SIGNATURE_DESC2` ao compilar o runtime**: atualize o Windows SDK para `10.0.26100` ou mais
   recente (Visual Studio Installer ou `winget install Microsoft.WindowsSDK.10.0.26100`), apague a pasta de build e
   reconfigure.
-- **Falha por falta de espaço no drive `C:`**: mova o diretório de trabalho com `--work "D:\leonida-work"` ou use o
+- **Falha por falta de espaço no drive `C:`**: mova o diretório de trabalho com `--work "D:\bobsvi-work"` ou use o
   esquema de duas unidades em [Espaço em disco e distribuição entre unidades](#espaço-em-disco-e-distribuição-entre-unidades).
 - **DLSS / Frame Generation indisponíveis no runtime D3D12 (`d3d12/`)**: execute `d3d12\Get-NVIDIA-DLSS.cmd` uma vez
   para baixar os binários oficiais da NVIDIA localmente.

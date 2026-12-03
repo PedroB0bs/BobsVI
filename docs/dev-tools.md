@@ -1,6 +1,6 @@
 # Development tools
 
-From the Leonida checkout root, use Python 3 to list the development tools:
+From the BobsVI checkout root, use Python 3 to list the development tools:
 
 ```powershell
 python -I scripts/dev.py --help
@@ -95,7 +95,7 @@ The exit code is `0` whatever the verdicts. With `--strict` it is `1` when a blo
 ## Run a synthetic guest scene
 
 Use the existing headless runner with a loader and guest built on Windows
-with Vulkan, static SDL3 and `LEONIDA_GUEST_SCENE=ON`. Supply the synthetic
+with Vulkan, static SDL3 and `BOBSVI_GUEST_SCENE=ON`. Supply the synthetic
 M1.5 shader fixture root containing `spirv/`. See the
 [runtime instructions](../runtime/README.md#a-600-frame-headless-guest-scene)
 for the build, fixture and Wine setup.

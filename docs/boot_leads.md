@@ -38,7 +38,7 @@ record the result in the document named under **Record it in**.
   confirmation is still pending. `load()` rewrites the executable's `mov r64, gs:[58h]` reads so that they reach a
   per-thread view with the image's own block at `[0]`, and each other mapped module with a TLS directory has an index of
   its own. `loader_tls` checks it with a `/GA` executable beside a DLL with TLS of its own, on the loading thread and on
-  a new one, and shows the stop with `LEONIDA_TLS_GA_PATCH=0`; `run_tiny_game_ga_tls` runs a `/GA` build of the stand-in
+  a new one, and shows the stop with `BOBSVI_TLS_GA_PATCH=0`; `run_tiny_game_ga_tls` runs a `/GA` build of the stand-in
   game through `gta6rt --run`. #4313, which #321 and #64 carry, is an alternative design, not a missing fix: the
   runtime's own EXE gives up index 0 at process start, so an index-0 read of any shape works without a rewrite. What is
   left of this lead is the retail `--run` on current `main` and, if it still stops here, the read shape the rewrite does

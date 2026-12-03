@@ -1,4 +1,4 @@
-# Leonida : contribuer (`fr`)
+# BobsVI : contribuer (`fr`)
 
 > [!NOTE]
 > La version anglaise de [`CONTRIBUTING.md`](../../../CONTRIBUTING.md) **fait foi**. Cette traduction est
@@ -73,14 +73,14 @@ un **ancien** numéro et ne mène plus nulle part, y compris les deux vers lesqu
   puis `ctest --test-dir runtime/build -C RelWithDebInfo --output-on-failure`. Les tests CPU qui ne demandent aucune
   donnée du jeu sont configurés sous Windows ; Linux et macOS configurent le sous-ensemble portable (`gta6rt` et les
   shims n'existent que pour Windows). Les tests qui ont besoin du paquet commercial le lisent sur place via
-  `LEONIDA_GAME_DIR` (et `LEONIDA_MOVIE` pour le test de décodage Bink), et affichent `SKIP` quand la variable n'est
+  `BOBSVI_GAME_DIR` (et `BOBSVI_MOVIE` pour le test de décodage Bink), et affichent `SKIP` quand la variable n'est
   pas définie. Ne copiez et ne commitez jamais ces fichiers.
 - Tests du streaming du viewer : `node --test tests/test_viewer_streaming.cjs` (Node.js 22+, la CI teste la 24 LTS ;
   ni paquets, ni navigateur, ni réseau, ni données du jeu). Ils exécutent le code de streaming du viewer avec un
   chargeur et une horloge synthétiques.
-- `loader_test` écrit de petites images PE dans un dossier `leonida_loader_test` de `%TEMP%`. Si un antivirus bloque
+- `loader_test` écrit de petites images PE dans un dossier `bobsvi_loader_test` de `%TEMP%`. Si un antivirus bloque
   les exécutables tout juste écrits, le test s'arrête en donnant cette raison. Excluez le dossier, ou faites pointer
-  `LEONIDA_TEST_DIR` vers un dossier que l'antivirus ignore.
+  `BOBSVI_TEST_DIR` vers un dossier que l'antivirus ignore.
 - Vérification des outils : `python -m compileall -q make_game.py tools tests`. L'outil facultatif
   `vk_pipeline_check <spirv dir> [cache.bin] [--jobs N]` crée un module (et, pour les shaders compute, un pipeline)
   pour chaque shader traduit, puis signale les échecs et le chemin du cache enregistré.

@@ -1,6 +1,6 @@
 # Related projects and prior art
 
-Leonida is **GPL-3.0-or-later**. Some useful reverse-engineering work lives under other licences, and some of it
+BobsVI is **GPL-3.0-or-later**. Some useful reverse-engineering work lives under other licences, and some of it
 cannot be mixed with this repository. This page records what we may learn from each project and where the line is.
 
 The rule is the same for every entry: **facts are fine; code is not.** A format layout, an ABI observation or a
@@ -18,7 +18,7 @@ placement in user SGPRs, thread-group lane layout on PC drivers and GFX10 textur
 **Licence:** **GPL-2.0-only**, which is **incompatible with GPL-3.0-or-later**, as for americas-recomp below. **No
 code, tables or comments may be copied.**
 
-**What we use it for:** its measured facts only. Verify each one with Leonida's own census, a synthetic test or a
+**What we use it for:** its measured facts only. Verify each one with BobsVI's own census, a synthetic test or a
 public specification before relying on it. This repository never contains game data, so a fact XCL measured on a retail package is checked here with synthetic inputs or a contributor's own copy.
 
 ## rpatty-dev/PercyStar
@@ -30,7 +30,7 @@ decoder. Its format observations are relevant to the archive, texture and audio 
 
 **Licence:** the "PercyStar Non-Commercial Attribution & Copyleft License (v1.2)". It is source-available, says
 "All rights reserved", and adds non-commercial, attribution, naming and share-alike conditions. It is not
-GPL-compatible, so **no PercyStar code, comments or tables may be copied into Leonida**.
+GPL-compatible, so **no PercyStar code, comments or tables may be copied into BobsVI**.
 
 **What we use it for:** reading about format facts, then implementing them independently. If a fact is useful,
 record the observation in our own words, cite the project and verify it against the package or a public
@@ -59,9 +59,9 @@ example `xbox_dxil_lower.py`, `d3d12_xs.cpp`, `xmem.cpp`, `xbox_device_proxy.h`)
 tools/xbox/platform/xgr, its 20 tools/tests/test_xbox_*.py tests and its docs/xbox/BVH_CONTAINER.md. Everything else,
 including the recompiler in its core directory and the `xgameruntime` stand-in sources, stays GPL-2.0-only.
 
-**Rule until the maintainer decides:** **no americas-recomp code is copied into Leonida**, MIT-listed or not. MIT is
+**Rule until the maintainer decides:** **no americas-recomp code is copied into BobsVI**, MIT-listed or not. MIT is
 compatible with GPL-3.0-or-later, so the listed files could be used the way `third_party/xtaskqueue` is (per file, only
-paths listed in `REUSE.toml` at the commit used, the MIT notice kept); whether Leonida does that is the maintainer's
+paths listed in `REUSE.toml` at the commit used, the MIT notice kept); whether BobsVI does that is the maintainer's
 decision, not a contributor's.
 
 **What we use it for:** the measured ABI facts only. The useful findings are summarised in
@@ -79,7 +79,7 @@ TTPF pools and AWC audio). It is a `third_party` **submodule**, not code copied 
 
 **Licence:** the repository has **no licence file** (GitHub reports no licence), so all rights are reserved by
 default. A submodule is an external dependency; it is not a grant to copy its code. Do not paste its functions,
-tables or comments into Leonida. If a format fact learned from it is useful, verify it against the package and
+tables or comments into BobsVI. If a format fact learned from it is useful, verify it against the package and
 write our own implementation. The model-recovery gap measured in [models.md](models.md) is in that submodule; the
 fix should go upstream, not into a copy.
 
@@ -92,7 +92,7 @@ library and 44 Python research scripts. Independent work: it likewise does not d
 
 **Licence: none.** The repository has no `LICENSE` file (GitHub reports `license: null`); only the vendored
 cimgui/imgui carry MIT. With no grant, default copyright applies and the project is **all rights reserved** —
-stricter than PercyStar. **No 6stars code, comments, identifiers or tables may be copied into Leonida.**
+stricter than PercyStar. **No 6stars code, comments, identifiers or tables may be copied into BobsVI.**
 
 **What we use it for:** corroboration and a small number of hypotheses. As an independent reading of the same formats
 it matches our `CEntityDef` member hashes (9/9), the PRD0 header, the navmesh tile header, the meshlet group header
@@ -118,9 +118,9 @@ say in the pull request which file a borrowed fact came from. Do not copy a whol
 licence allows it.
 
 **What we use it for:** the measured console runtime surface (see `docs/d3d12_xs_surface.md` when that study
-lands), the IID/extension tables, and the call-sequence observations that Leonida's own
+lands), the IID/extension tables, and the call-sequence observations that BobsVI's own
 [d3d12_vulkan.md §7](d3d12_vulkan.md#7-prior-art-and-measured-xbox-abi) still lists as unknown. SCARAB forwards to
-D3D12; Leonida translates to Vulkan. The ABI facts carry over, the forwarding architecture does not.
+D3D12; BobsVI translates to Vulkan. The ABI facts carry over, the forwarding architecture does not.
 
 ## holdmysocks/SixNG
 
@@ -143,8 +143,8 @@ lane nodes stand on polygons with both bit 8 and bit 13, and which bit or combin
 
 <https://github.com/Marvisak/VIctory>
 
-A Rust Xbox Series compatibility layer for the same game, started on 2026-11-23. Like Leonida it runs the title's
-x64 code natively and reimplements the console libraries (`crates/victory-hle`); unlike Leonida its GPU layer
+A Rust Xbox Series compatibility layer for the same game, started on 2026-11-23. Like BobsVI it runs the title's
+x64 code natively and reimplements the console libraries (`crates/victory-hle`); unlike BobsVI its GPU layer
 forwards D3D12.X command streams to the PC's Direct3D 12 and recompiles the RDNA2 shaders to DXIL when a pipeline is
 created. Its README (status 2026-11-23, read at commit `ffe310e`) reports a retail executable running through the
 first-boot screens, the intro video with sound, the start screen, saves and the load into the world, where the scene
@@ -157,16 +157,16 @@ project's. As with SCARAB and SixNG, **facts first**: verify a claim, write the 
 the file a fact came from in the pull request. One file is excluded outright:
 `crates/victory-formats/src/bcpack-tables.bin`, constant BCPack tables that its own asset-policy document says are
 not its work and not covered by its licence. They fall under "no game data" here: **nothing from that file, or
-derived from it, enters Leonida**, even though the missing BC6H/BC7 history tables of [textures.md](textures.md) are
+derived from it, enters BobsVI**, even though the missing BC6H/BC7 history tables of [textures.md](textures.md) are
 that kind of data.
 
 **What we use it for:** prior art for deferring CPU-side value writes until the recorded command-list work has
 completed, as discussed in [#622](https://github.com/ubiquitarianism/leonida/pull/622). That PR uses synthetic
-tests to verify the ordering of submissions and writes in Leonida's own implementation.
+tests to verify the ordering of submissions and writes in BobsVI's own implementation.
 
-It is also a second reading, made by running the retail executable, of console imports whose behaviour Leonida has
+It is also a second reading, made by running the retail executable, of console imports whose behaviour BobsVI has
 measured only statically. Its `victory-hle` modules serve the 22 imports that
-[audio_hal_exe_calls.md](audio_hal_exe_calls.md) counts, which Leonida serves too: `AcpHal.dll`
+[audio_hal_exe_calls.md](audio_hal_exe_calls.md) counts, which BobsVI serves too: `AcpHal.dll`
 (`src/modules/audio.rs`: the APU heap, the SHAPE context arrays, the coprocessor's command and message queues, XMA
 decoding; here `runtime/shims/acphal.cpp`), `xapu.dll` (`apu.rs`: an Opus decode queue; here
 `runtime/shims/xapu_queue.cpp`), `chad.dll` (`dsp.rs`: the command protocol, with silent output; here
@@ -179,9 +179,9 @@ alignment, flags)` passes a null device-address pointer and an alignment of `0x8
 `XApuConnect` read as an input (processing kind, 1 being Opus decoding, stream count, commands per stream, memory
 size, frames per output and options), come from `apu.rs`; [audio_hal_exe_calls.md](audio_hal_exe_calls.md) lists
 them against the shapes. Its shader counts (world mesh 8,191 of 8,506, vertex and pixel 10,617 of 12,346, compute
-1,643 of 2,539) come from its own DXIL translator and say nothing about Leonida's.
+1,643 of 2,539) come from its own DXIL translator and say nothing about BobsVI's.
 
-A fact from it is a hypothesis until a Leonida test or run confirms it: the README reports one machine, and most of
+A fact from it is a hypothesis until a BobsVI test or run confirms it: the README reports one machine, and most of
 the repository was written within its first two days.
 
 [victory-workspace]: https://github.com/Marvisak/VIctory/blob/ffe310eb2098e52169f4c44db5ffdabf43a72622/Cargo.toml

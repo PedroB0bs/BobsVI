@@ -1,5 +1,5 @@
 //! A small JSON reader and writer, for the two files the launcher keeps in the Python launcher's format:
-//! %APPDATA%\Leonida\launcher.json (a flat object) and the mods' mod.json. The writer prints what Python's
+//! %APPDATA%\BobsVI\launcher.json (a flat object) and the mods' mod.json. The writer prints what Python's
 //! `json.dump(value, f, indent=2, ensure_ascii=False)` prints, so a file written here reads back the same in the Python
 //! tools and a diff of it shows only what changed.
 

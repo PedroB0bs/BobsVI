@@ -1,3 +1,6 @@
+# The release download's note (.github/workflows/release.yml); a clone builds its own launcher and runtime.
+/PREBUILT.txt
+
 # ---- never commit the game or anything made from it ----
 # (archives, executables, carved files, shaders, textures, models, audio, reports that quote game data)
 reports/

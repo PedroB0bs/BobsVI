@@ -1,0 +1,48 @@
+[package]
+name = "bobsvi-runtime"
+description = "Command-line front end: inspect, census, convert, run."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bobsvi-core.workspace = true
+bobsvi-pe.workspace = true
+bobsvi-loader.workspace = true
+bobsvi-hle.workspace = true
+bobsvi-gpu.workspace = true
+bobsvi-lua.workspace = true
+bobsvi-menu.workspace = true
+bobsvi-shader = { workspace = true, features = ["host"] }
+bobsvi-game.workspace = true
+anyhow.workspace = true
+blake3.workspace = true
+memchr.workspace = true
+clap.workspace = true
+walkdir.workspace = true
+
+[features]
+# NVIDIA DLSS for the title's upscale (BOBSVI_UPSCALE=dlss); needs BOBSVI_DLSS_SDK.
+dlss = ["bobsvi-gpu/dlss"]
+# Debug-level logs and the debugging switches (frame capture, stack dumps,
+# the host debug layer, scripted keys). Off in a plain release build.
+diagnostics = [
+    "bobsvi-core/diagnostics",
+    "bobsvi-hle/diagnostics",
+    "bobsvi-loader/diagnostics",
+    "bobsvi-shader/diagnostics",
+]
+
+# mimalloc as the process allocator (off by default: the system allocator).
+mimalloc = ["bobsvi-hle/mimalloc"]
+# BobsVI turbo build (scripts\build-nvidia.ps1 -Profile turbo): mimalloc without the diagnostics build's counting
+# allocator around it; every diagnostics switch stays.
+lean-alloc = ["bobsvi-hle/lean-alloc"]
+# The instrumented build that teaches the turbo build (-Profile pgo, built with -Cprofile-generate): the profile is
+# written every 30 s (pgo.rs), not only at a clean exit, which a lost card or the title's own exit skips.
+pgo-dump = []
+
+[lints]
+workspace = true

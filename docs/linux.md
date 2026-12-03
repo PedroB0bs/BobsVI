@@ -51,7 +51,7 @@ git clone --recursive https://github.com/ProjectLeonida/mandy
 cd mandy
 ./Build.sh --find        # list the copies found: the home folder, Downloads, Documents, /mnt, /media/<user>, ...
 ./Build.sh --check       # check your copy, build nothing
-./Build.sh               # build into ~/Documents/Leonida
+./Build.sh               # build into ~/Documents/BobsVI
 ```
 
 `./Build.sh` is `python3 -I make_game.py` with the newest Python 3.12+ it finds, so every `make_game.py` option in
@@ -69,7 +69,7 @@ Notes:
 - **File names are case-sensitive.** The build opens the package's files by their exact names
   (`MicrosoftGame.Config`, `Catalog000.bin`, ...). A copy whose names changed case on the way is reported with the
   name it found and the one it needs; nothing is renamed for you.
-- **Mods**: `./Mods.sh` opens the mod manager window ([modding.md](modding.md)); `python3 -I tools/leonida_mods.py`
+- **Mods**: `./Mods.sh` opens the mod manager window ([modding.md](modding.md)); `python3 -I tools/bobsvi_mods.py`
   is the same manager on the command line.
 
 ## The runtime, under Wine or Proton
@@ -94,10 +94,10 @@ Runtime workflow. The stage writes `<out>/gta6rt.sh`, which starts `gta6rt.exe` 
 [testing.md](testing.md#the-windows-runtime-on-linux-under-wine-or-proton) has the test runs under Wine and Proton
 and what fails there.
 
-On Apple Silicon, set `LEONIDA_CX_BOTTLE` to the name of an existing CrossOver bottle to use the same launcher:
+On Apple Silicon, set `BOBSVI_CX_BOTTLE` to the name of an existing CrossOver bottle to use the same launcher:
 
 ```sh
-LEONIDA_CX_BOTTLE=Leonida ./gta6rt.sh --dry-run
+BOBSVI_CX_BOTTLE=BobsVI ./gta6rt.sh --dry-run
 ```
 
 Run this from the packaged output directory. The launcher uses CrossOver in `/Applications` by default. Set `WINE`
@@ -107,7 +107,7 @@ for this mode and honours an explicit `ROSETTA_ADVERTISE_AVX` value.
 For XMA2 audio, `runtime/CMakeLists.txt` builds `runtime/xma_decoder` for `x86_64-pc-windows-msvc` when `cargo` is on
 `PATH`. Distribution Rust packages typically omit the Windows MSVC standard library, which leaves XMA voices silent
 unless you add the `x86_64-pc-windows-msvc` Rust target or pass a prebuilt static library with
-`-DLEONIDA_XMA2_DECODER_LIB=<path>`, built yourself from this checkout's `runtime/xma_decoder` with the command in
+`-DBOBSVI_XMA2_DECODER_LIB=<path>`, built yourself from this checkout's `runtime/xma_decoder` with the command in
 [runtime/xma_decoder/README.md](../runtime/xma_decoder/README.md).
 
 ### Why there is no native Linux `gta6rt`
@@ -148,7 +148,7 @@ user-owned folder with [micromamba](https://mamba.readthedocs.io/en/latest/insta
 CMake fetch its pinned, hash-checked Vulkan headers if the system does not provide them:
 
 ```bash
-LEO=$HOME/leonida-tools
+LEO=$HOME/bobsvi-tools
 mkdir -p "$LEO/bin" "$LEO/mamba"
 # Note: `latest` is unpinned and downloaded without signature verification; inspect or pin per the micromamba guide.
 curl -fsSLo "$LEO/micromamba.tar.bz2" https://micro.mamba.pm/api/micromamba/linux-64/latest
@@ -158,15 +158,15 @@ export MAMBA_ROOT_PREFIX="$LEO/mamba"
 "$LEO/bin/micromamba" create -y -n leonida -c conda-forge --override-channels "llvm-tools>=21" spirv-tools
 export PATH="$LEO/mamba/envs/leonida/bin:$PATH"
 
-cmake -S runtime -B runtime/build/linux -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DLEONIDA_VULKAN_HEADERS_FETCH=ON
+cmake -S runtime -B runtime/build/linux -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBOBSVI_VULKAN_HEADERS_FETCH=ON
 cmake --build runtime/build/linux --parallel "$(nproc)"
-LLVM_MC=llvm-mc LEONIDA_VK_DEVICE="<part of your GPU name>" \
+LLVM_MC=llvm-mc BOBSVI_VK_DEVICE="<part of your GPU name>" \
   python3 -I scripts/run_gpu_tests.py --build runtime/build/linux --work "$LEO/run" --require-pass | tee "$LEO/run.log"
 echo "runner exit: ${PIPESTATUS[0]}"
 ```
 
 Notes:
-- `LEONIDA_VK_DEVICE` selects the physical GPU by substring so the runner does not fall back to Mesa's `llvmpipe`.
+- `BOBSVI_VK_DEVICE` selects the physical GPU by substring so the runner does not fall back to Mesa's `llvmpipe`.
 - Keep `$LEO` on a filesystem without `noexec` (`findmnt -no OPTIONS "$LEO"`).
 - System prerequisites still needed: a working Vulkan driver/loader (`vulkaninfo --summary`), `cmake`, `ninja`, `g++`
   (or `clang++`), `python3`, `curl`, `tar`, and `bzip2`.

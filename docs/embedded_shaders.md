@@ -91,7 +91,7 @@ the **whole container** to the compute-PSO call: at `0x180021330` it loads `DAT_
 `XDXR GetBVHCompactedSize` PSO (0x14a4 bytes; measured below). `bvh_builder_test` measures **53** PSO
 creations during construction over the **52** containers ([d3d12_vulkan.md](d3d12_vulkan.md) A.2), so one
 container is created twice. It is **`GetBVHCompactedSize`** (5,284 bytes = 0x14a4): creations **#47 and #53** pass
-byte-identical containers (RT-182, `LEONIDA_BVH_RECORD62=1`, which now prints each creation's module from its `ILDN`
+byte-identical containers (RT-182, `BOBSVI_BVH_RECORD62=1`, which now prints each creation's module from its `ILDN`
 part and says when a container repeats). The test now also prints each creation's call site and the name the builder
 gives the returned PSO (RT-266, WARP, default constructor flag): the builder names every one of the 53 PSOs with
 `SetName`, `XDXR <module>` (for example `XDXR InitPartitionedHeaders`; some modules are shortened, as
@@ -342,7 +342,7 @@ passthrough); their target layouts are R8G8B8A8_UNORM and R8G8B8A8_UNORM_SRGB, R
 A8_UNORM and B8G8R8A8_UNORM, with and without D32_FLOAT_S8X24_UINT, plus one 5-RT layout. The VS has only
 `SV_VertexID` as an input and reads two streams (position, colour) out of the title's memory through a descriptor
 in its root arguments, so these are quad/UI draws (Scaleform-style), not a texture composite; the B8G8R8A8 layouts
-can write a backbuffer-format target. A 150 s boot with late-frame captures (`LEONIDA_CAPTURE_EVERY=300`, frames
+can write a backbuffer-format target. A 150 s boot with late-frame captures (`BOBSVI_CAPTURE_EVERY=300`, frames
 1 to 6,901, so the last ones about 110 s in) was still all black (24/24 frames, mean rgb 0.00), so this VS was not
 the black-frame cause; see the presentation notes for that.
 
@@ -355,8 +355,8 @@ unreadable `bvh/index.json` or `exe/index.json` leaves the other indexes loaded,
 required. `bvh_size()` and `exe_size()` count those entries, which `shader_library_corpus_test` leaves out of the
 entries a carved container must reach, like the FSPX ones.
 
-**Measured: `LEONIDA_BVH_DEVICE=vulkan bvh_builder_test`** (package 1.0.2.1, `LEONIDA_BVH_RECORD62=1`,
-`LEONIDA_SHADERS` on a folder holding this step's output and an empty main index, since only this step was run).
+**Measured: `BOBSVI_BVH_DEVICE=vulkan bvh_builder_test`** (package 1.0.2.1, `BOBSVI_BVH_RECORD62=1`,
+`BOBSVI_SHADERS` on a folder holding this step's output and an empty main index, since only this step was run).
 Before the step, on `main` `3faac557`, creation #1 failed on both GPUs: `0x80004005` with no library, `0x80070057`
 with a translated corpus of 26,521 entries, none of them the builder's.
 

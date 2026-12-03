@@ -9,13 +9,13 @@ layout, the engineering bar, agent-specific traps, and the canonical no-game-fil
 A port of the Xbox Series build of GTA VI running on the player's PC from their own copy, with **two runtimes** and
 nothing of the game in the repository:
 
-- **`d3d12/` (`leonida.exe`, Rust)** — the playable Direct3D 12 runtime on Windows (and Linux via Wine/Proton +
+- **`d3d12/` (`bobsvi-runtime.exe`, Rust)** — the playable Direct3D 12 runtime on Windows (and Linux via Wine/Proton +
   VKD3D-Proton), launched via `Launcher.bat`, `scripts/play-d3d12.ps1` or `scripts/play-linux.sh`. Measured notes:
   [d3d12/docs/findings.md](d3d12/docs/findings.md); variables: [d3d12/docs/switches.md](d3d12/docs/switches.md).
 - **`make_game.py` + `runtime/` (`gta6rt.exe`, C++20)** — the offline RDNA2 → SPIR-V shader translator, asset exporter
   and recompiled PE loader with import shims and a D3D12 → Vulkan layer (`runtime/test/` has CTest and GPU harnesses).
 - **`launcher/` & `mods/`** — web launcher (`index.html`, `serve.py`), optional Rust native launcher
-  (`launcher/native/`), `Launcher.bat` (`tools/leonida_launcher.py`), and Lua, camera and archetype-swap mods.
+  (`launcher/native/`), `Launcher.bat` (`tools/bobsvi_launcher.py`), and Lua, camera and archetype-swap mods.
 - **`docs/`** — measured format and runtime notes, indexed by [docs/README.md](docs/README.md); `docs/design.md` is
   quoted most.
 - **`scripts/`** — launchers (`play-d3d12.ps1`, `play-linux.sh`), GPU/Wine test runners (`run_gpu_tests.py`,
@@ -117,7 +117,7 @@ from `d3d12/`:
 ```powershell
 cargo build --workspace --all-targets --locked
 cargo test --workspace --exclude xtask --locked -- --skip depth_bounds_pipeline_loads_and_filters_draws
-cargo test -p leonida-gpu --features diagnostics --test replay --locked
+cargo test -p bobsvi-gpu --features diagnostics --test replay --locked
 ```
 
 (The `--skip` avoids a software-adapter mismatch on Windows CI runners; run `cargo test -p <crate> --locked` while
@@ -126,8 +126,8 @@ iterating on one crate.) For the optional Rust native launcher (`launcher/native
 
 `gta6rt` and the shims are Windows-only, so Linux and macOS configure the portable subset of `runtime/` tests (macOS
 CI in `.github/workflows/runtime.yml` is currently disabled). Runtime tests needing the retail package read
-`LEONIDA_GAME_DIR` (and `LEONIDA_MOVIE`) in place and print `SKIP` when unset. `loader_test` writes small PE images to
-`%TEMP%\leonida_loader_test`, which antivirus can block (exclude it or set `LEONIDA_TEST_DIR` to a folder it skips).
+`BOBSVI_GAME_DIR` (and `BOBSVI_MOVIE`) in place and print `SKIP` when unset. `loader_test` writes small PE images to
+`%TEMP%\bobsvi_loader_test`, which antivirus can block (exclude it or set `BOBSVI_TEST_DIR` to a folder it skips).
 
 For pytest-based tests (files with `import pytest` or no `__main__` block, which fail or run nothing under `python -I`),
 install [`tests/requirements.txt`](tests/requirements.txt) in a virtual environment and run from the repository root:

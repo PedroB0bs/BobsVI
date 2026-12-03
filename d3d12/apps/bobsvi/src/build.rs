@@ -121,7 +121,7 @@ pub fn run(repo: &Repo, a: &BuildArgs) -> i32 {
     if !a.no_dlss && sdk.join(r"lib\Windows_x86_64\x64\nvsdk_ngx_d.lib").is_file() {
         let sdk = std::path::absolute(&sdk).unwrap_or(sdk);
         println!("Building with DLSS (SDK: {})", sdk.display());
-        env.push(("LEONIDA_DLSS_SDK", sdk.display().to_string()));
+        env.push(("BOBSVI_DLSS_SDK", sdk.display().to_string()));
         features = "diagnostics,dlss,mimalloc".into();
     } else {
         println!("Building without DLSS (bobsvi get-dlss fetches its files; without them the picture is stretched to the screen)");
@@ -193,7 +193,7 @@ pub fn run(repo: &Repo, a: &BuildArgs) -> i32 {
         target_args = vec!["--target".into(), triple.into()];
     }
     let mut args: Vec<String> =
-        ["build", "--locked", "--profile", profile, "-p", "leonida", "--features", &features].map(String::from).to_vec();
+        ["build", "--locked", "--profile", profile, "-p", "bobsvi-runtime", "--features", &features].map(String::from).to_vec();
     args.extend(target_args.iter().cloned());
     if a.dry_run {
         println!("In {}:", root.display());
@@ -224,7 +224,7 @@ pub fn run(repo: &Repo, a: &BuildArgs) -> i32 {
             println!("Could not make {}: {e}", out.display());
             return 1;
         }
-        for file in ["leonida.exe", "leonida.pdb"] {
+        for file in ["bobsvi-runtime.exe", "bobsvi-runtime.pdb"] {
             let from = root.join("target").join(triple).join(profile).join(file);
             if let Err(e) = std::fs::copy(&from, out.join(file)) {
                 println!("Could not copy {}: {e}", from.display());
@@ -237,6 +237,6 @@ pub fn run(repo: &Repo, a: &BuildArgs) -> i32 {
         println!("Could not write {}: {e}", out.join("built-with.txt").display());
     }
     let next = if profile == "diag" { String::new() } else { format!(" --build {profile}") };
-    println!("Built: {}. Next: bobsvi play --game <your game folder>{next}", out.join("leonida.exe").display());
+    println!("Built: {}. Next: bobsvi play --game <your game folder>{next}", out.join("bobsvi-runtime.exe").display());
     0
 }

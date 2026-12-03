@@ -207,7 +207,7 @@ above.
 
 ## How the runtime swaps the movie
 
-The D3D12 runtime (`leonida-hle`, `modules/glyphs.rs`, hooked in `modules/dstorage.rs` `execute`) answers the title's
+The D3D12 runtime (`bobsvi-hle`, `modules/glyphs.rs`, hooked in `modules/dstorage.rs` `execute`) answers the title's
 read of the movie with a movie built on the player's PC, chosen by the family in use at that moment
 (`gameinput::active_family()`, see [gameinput.md](gameinput.md)): the PlayStation one for a PlayStation pad, the
 keyboard one for the keyboard and mouse, the title's own for an Xbox pad. The archive is never written and its table of
@@ -221,12 +221,12 @@ contents is not touched or needed.
   inflated. A replacement stream written into the archive instead would have to fit that stored size (ours would:
   5,721 bytes against 9,644 for the standalone movie), but that needs the archive changed and the stored size known; the
   runtime does neither.
-- **What is served.** `ps_prompt_glyphs.gfx` or `pc_prompt_glyphs.gfx` beside `leonida.exe` (or one of the six folders
-  above it), or the file `LEONIDA_PS_GLYPHS` or `LEONIDA_PC_GLYPHS` names (`off` leaves the title's movie in place for
+- **What is served.** `ps_prompt_glyphs.gfx` or `pc_prompt_glyphs.gfx` beside `bobsvi-runtime.exe` (or one of the six folders
+  above it), or the file `BOBSVI_PS_GLYPHS` or `BOBSVI_PC_GLYPHS` names (`off` leaves the title's movie in place for
   that family). It must be exactly 28,148 bytes, begin with `GFX` or `FWS`, and say so in its length field; otherwise
   one warning is logged and the title keeps the Xbox movie. A file is read once, when its family first needs it.
 - **When.** At the title's read, so the family at that moment decides: what is connected at start (a Sony pad counts as
-  PlayStation, no pad at all as the keyboard and mouse, before any input), or `LEONIDA_PROMPTS`. The title reads the
+  PlayStation, no pad at all as the keyboard and mouse, before any input), or `BOBSVI_PROMPTS`. The title reads the
   movie once, about 3 s after it starts: one `the title reads its glyph movie` line in the log of a 15 minute session
   with the menus opened (2026-11-27). With one family's movie, picking up another device later does not show until
   the next start; the live movie of the last section follows it.
@@ -238,7 +238,7 @@ contents is not touched or needed.
   it before each start when Python is there, and make_game.py runs it in its runtime stage (`--pc-glyphs DIR`). It
   prints nothing when there is nothing to do and never stops the start or the build: a set it cannot build keeps the
   Xbox glyphs. A movie of the player's is never touched: a set is skipped while its variable is set (in the launcher,
-  `-More @{LEONIDA_PC_GLYPHS=...}`, since it clears the window's other `LEONIDA_*` variables), and when a movie file
+  `-More @{BOBSVI_PC_GLYPHS=...}`, since it clears the window's other `BOBSVI_*` variables), and when a movie file
   this step did not write is in any folder the runtime searches, where this step's own copy is removed so it cannot
   come first. What it wrote is told by `<movie>.stamp` beside it (the movie's SHA-256 and a digest of the tools, the
   archive's size and time and the pictures); its own movie is rebuilt only when that digest changes. A cargo clean
@@ -252,13 +252,13 @@ contents is not touched or needed.
   symbols, and the d-pad as the DualSense's four separate arrow keys pointing at the middle (the pressed ones white,
   the rest grey). Its sprites have no see-through box behind them: a highlight's colour change showed that box as a
   black halo.
-- **Checking it.** Run with `LEONIDA_PROMPTS=playstation` (or `keyboard`) and look in the log for
+- **Checking it.** Run with `BOBSVI_PROMPTS=playstation` (or `keyboard`) and look in the log for
   `prompt glyphs: PlayStation movie loaded` (or `keyboard movie loaded`) and `prompt glyphs: the title reads its glyph
   movie`, which names the family and the glyphs served. If the second line never appears, the title does not read the
-  movie through a zlib DirectStorage request on `data.rpf` (or not at that offset); `LEONIDA_DSTORAGE_TRACE=2` lists the
+  movie through a zlib DirectStorage request on `data.rpf` (or not at that offset); `BOBSVI_DSTORAGE_TRACE=2` lists the
   requests. The warning `a read at the glyph movie's offset is not the movie` means the offset matched but the file or
   size did not.
-- **Tried in the title (2026-11-27, Series X profile, `--from-archive` movie, `LEONIDA_PROMPTS=playstation`, no pad).**
+- **Tried in the title (2026-11-27, Series X profile, `--from-archive` movie, `BOBSVI_PROMPTS=playstation`, no pad).**
   Both log lines appeared about 4 s after start, and the pause menu's prompts showed the replacement glyphs with the
   usual PlayStation mapping (Photo Studio on square, Select on cross, Back on circle): Scaleform accepts the movie and
   the swap at the DirectStorage read works. Not tried yet: a real DualSense or DualShock 4 over HID, Bluetooth, and
@@ -267,8 +267,8 @@ contents is not touched or needed.
 ## Following a device switch during play
 
 `tools/live_prompt_glyphs.py` builds `ps_live_prompt_glyphs.gfx`: the PlayStation and the keyboard set in one movie,
-and ActionScript that shows the one the runtime asks for; `leonida-hle` (`modules/glyphs/live.rs`) serves it and
-tells it the family in use. `LEONIDA_PROMPTS_LIVE=0` turns it off (one family's movie, as before).
+and ActionScript that shows the one the runtime asks for; `bobsvi-hle` (`modules/glyphs/live.rs`) serves it and
+tells it the family in use. `BOBSVI_PROMPTS_LIVE=0` turns it off (one family's movie, as before).
 
 ### What was measured first (2026-11-29, the user's `data.rpf`, names and sizes only)
 
@@ -317,15 +317,15 @@ tells it the family in use. `LEONIDA_PROMPTS_LIVE=0` turns it off (one family's 
 
 ### The runtime
 
-- **What is served.** Unless `LEONIDA_PROMPTS` forces a family, a PlayStation pad or the keyboard and mouse at the
-  read gets the live movie (`ps_live_prompt_glyphs.gfx` where the runtime looks, or `LEONIDA_PS_LIVE_GLYPHS`); with
-  the keyboard, `LEONIDA_PROMPTS_PAD=xbox` -- or an Xbox pad already connected at the read with `LEONIDA_PROMPTS_PAD`
-  unset/`auto` (and no Sony pad present or mirrored) -- keeps the keyboard movie instead (`LEONIDA_PROMPTS_PAD=playstation`
+- **What is served.** Unless `BOBSVI_PROMPTS` forces a family, a PlayStation pad or the keyboard and mouse at the
+  read gets the live movie (`ps_live_prompt_glyphs.gfx` where the runtime looks, or `BOBSVI_PS_LIVE_GLYPHS`); with
+  the keyboard, `BOBSVI_PROMPTS_PAD=xbox` -- or an Xbox pad already connected at the read with `BOBSVI_PROMPTS_PAD`
+  unset/`auto` (and no Sony pad present or mirrored) -- keeps the keyboard movie instead (`BOBSVI_PROMPTS_PAD=playstation`
   still forces the live movie). An Xbox pad in use keeps the title's movie. Because the title reads its glyph movie once
   near startup, a pad connected only after that read keeps whichever movie was served then. Without a
   usable live movie, the family's own is served as before. The log line `the title reads its glyph movie` says
   `glyphs="PlayStation and keyboard (live)"`.
-- **Finding the slots.** A thread (`leonida-prompts-live`, below normal priority) looks 2, 4, 7, 10, 15, 20, 30, 45, 60,
+- **Finding the slots.** A thread (`bobsvi-prompts-live`, below normal priority) looks 2, 4, 7, 10, 15, 20, 30, 45, 60,
   90, 120, 180, 300 and 600 s after the serve through the process's committed private and mapped pages that are plain
   read-write (no guard, write-combined or uncached ones), with `ReadProcessMemory` (a page freed meanwhile fails the
   read instead of faulting), for the low sentinel at an 8-aligned address with the high one 2 x 8, 16, 24 or 32 bytes
@@ -336,7 +336,7 @@ tells it the family in use. `LEONIDA_PROMPTS_LIVE=0` turns it off (one family's 
 - **Writing.** On each change of `gameinput::active_family`, the family (0, 1 or 2 as a double; the low 32 bits are
   zero, so a read while it is written sees the old value or the new) goes into every slot whose sentinels are still
   there (read again just before, written with `WriteProcessMemory`); a slot whose sentinels are gone is dropped, and
-  with none left the looks start again. Unit-tested on a fake heap (`cargo test -p leonida-hle --lib glyphs`).
+  with none left the looks start again. Unit-tested on a fake heap (`cargo test -p bobsvi-hle --lib glyphs`).
 - **Log lines.** `prompt glyphs: PlayStation and keyboard (live) movie loaded`; `prompt glyphs: the title reads its
   glyph movie`; `prompt glyphs: live family slot found at 0x... after N s` (with the stride, the copies, the MiB
   looked through and the time it took); `prompt glyphs: family written PlayStation -> keyboard and mouse`;

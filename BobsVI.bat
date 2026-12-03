@@ -10,9 +10,10 @@ rem tools with winget, asking first. Open it with a plain double-click, not as a
 rem elevated program's shader cache in another folder, and the game then compiles its shaders again while it runs.
 setlocal
 cd /d "%~dp0"
-if not defined LEONIDA_BRAND set "LEONIDA_BRAND=bobsvi"
-if /i "%LEONIDA_BRAND%"=="bobsvi" (title BobsVI) else (title Leonida)
+title BobsVI
 set "BOBSVI=%~dp0d3d12\target\release\bobsvi.exe"
+rem A release download comes built (PREBUILT.txt, from .github\workflows\release.yml): it opens as it is, Rust or not.
+if exist "%~dp0PREBUILT.txt" if exist "%BOBSVI%" goto :run
 
 call :find_cargo
 if not errorlevel 1 goto :have_cargo

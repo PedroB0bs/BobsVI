@@ -1,7 +1,7 @@
 # Lua mods
 
-The D3D12 runtime (`d3d12/`, `leonida.exe`) runs Lua 5.4 mods. A mod is a folder in `mods\` with the same
-`mod.json` the mod manager (`tools/leonida_mods.py`, `Mods.bat`) already lists, and a script next to it:
+The D3D12 runtime (`d3d12/`, `bobsvi-runtime.exe`) runs Lua 5.4 mods. A mod is a folder in `mods\` with the same
+`mod.json` the mod manager (`tools/bobsvi_mods.py`, `Mods.bat`) already lists, and a script next to it:
 
 ```
 mods\
@@ -14,31 +14,31 @@ mods\
 The scripts run in a sandbox on a thread of their own and can use what the runtime itself controls: frame, key and
 menu events, an overlay drawn over the picture, the live settings the F1 and F4 menus change, pages in the F4 trainer
 menu, and checked reads and writes of the title's memory with a byte-pattern scan. Single player only; nothing
-here touches anything online. The code is `d3d12/crates/leonida-lua`, `d3d12/crates/leonida-menu/src/overlay.rs` and
-`mods.rs`, and `d3d12/crates/leonida-gpu/src/host/trainer.rs` (where the overlay is drawn).
+here touches anything online. The code is `d3d12/crates/bobsvi-lua`, `d3d12/crates/bobsvi-menu/src/overlay.rs` and
+`mods.rs`, and `d3d12/crates/bobsvi-gpu/src/host/trainer.rs` (where the overlay is drawn).
 
-Status: built and unit-tested (`cargo test -p leonida-lua --lib`, 35 tests, and the menu crate's); **not yet tried in
+Status: built and unit-tested (`cargo test -p bobsvi-lua --lib`, 35 tests, and the menu crate's); **not yet tried in
 the running title**. What that leaves open is listed at the end.
 
 ## Trying it
 
-1. Build with diagnostics for screenshots (`cargo build --profile diag -p leonida --features diagnostics`); the Lua
+1. Build with diagnostics for screenshots (`cargo build --profile diag -p bobsvi-runtime --features diagnostics`); the Lua
    mods themselves are in every build.
-2. Find the mods folder: `LEONIDA_MODS=<folder>` if set, else `mods` beside `leonida.exe` or in a folder above it
+2. Find the mods folder: `BOBSVI_MODS=<folder>` if set, else `mods` beside `bobsvi-runtime.exe` or in a folder above it
    (so a build in `d3d12\target\...` finds the repository's `mods\`), else `mods` in the current folder. The log says
    which (`Lua mods` line, target `lua`).
 3. Set `"enabled": true` in `mods\example_lua\mod.json` (it ships disabled), start the title, and look at the lower
    left corner: a frame-rate line. F4 opens the trainer menu; the last item, Mods, has the example's page.
    After editing a script, F4, Mods, Reload Lua mods loads them all again (a fresh Lua state).
 
-`LEONIDA_LUA=0` turns it off completely: no thread, nothing per frame but one atomic load at present, no Mods page.
+`BOBSVI_LUA=0` turns it off completely: no thread, nothing per frame but one atomic load at present, no Mods page.
 
 ## Events
 
 ```lua
-leonida.on("frame", function(dt) end)         -- once per presented frame (see below); dt in seconds
-leonida.on("key", function(key, down) end)    -- "W", "F4", "Space", "Shift"...; true on press, false on release
-leonida.on("menu_open", function() end)       -- the F4 menu was opened
+bobsvi.on("frame", function(dt) end)         -- once per presented frame (see below); dt in seconds
+bobsvi.on("key", function(key, down) end)    -- "W", "F4", "Space", "Shift"...; true on press, false on release
+bobsvi.on("menu_open", function() end)       -- the F4 menu was opened
 ```
 
 Handlers run on the Lua thread, never on the present. If the Lua thread is slower than the frames, frames are
@@ -48,16 +48,16 @@ come only while one of the runtime's windows is in front. Up to 64 handlers a mo
 ## Input
 
 ```lua
-leonida.key_down("W")            -- bool. Names: letters, digits, F1-F24, Enter Esc Tab Back Space Shift Ctrl Alt
+bobsvi.key_down("W")            -- bool. Names: letters, digits, F1-F24, Enter Esc Tab Back Space Shift Ctrl Alt
                                  -- LShift RShift LCtrl RCtrl LAlt RAlt Up Down Left Right Insert Delete Home End
                                  -- PageUp PageDown Num0-Num9 NumAdd NumSub NumMul NumDiv NumDot CapsLock Pause
                                  -- MouseLeft MouseRight MouseMiddle Semicolon Equals Comma Minus Period Slash
                                  -- Tilde LBracket Backslash RBracket Quote. An unknown name is an error.
-local p = leonida.pad()          -- the first connected pad: p.connected, p.a p.b p.x p.y p.lb p.rb p.back p.start
+local p = bobsvi.pad()          -- the first connected pad: p.connected, p.a p.b p.x p.y p.lb p.rb p.back p.start
                                  -- p.ls p.rs p.up p.down p.left p.right (booleans), p.lt p.rt (0 to 1),
                                  -- p.lx p.ly p.rx p.ry (-1 to 1)
-leonida.hold_keys({"W", "Shift"})  -- the title sees these keys down, as LEONIDA_KEYS_FILE feeds them
-leonida.release_keys()
+bobsvi.hold_keys({"W", "Shift"})  -- the title sees these keys down, as BOBSVI_KEYS_FILE feeds them
+bobsvi.release_keys()
 ```
 
 `hold_keys` sets the whole list (it replaces the mod's previous one); the title gets the union of what all mods hold.
@@ -66,8 +66,8 @@ The stand-in pad the keyboard drives when no pad is connected sees them too. A m
 ## Overlay
 
 ```lua
-leonida.text(x, y, "hello", {size = 20, color = "#FFE08A"})   -- (x, y) is the top left of the text
-leonida.rect(x, y, w, h, {0, 0, 0, 150})
+bobsvi.text(x, y, "hello", {size = 20, color = "#FFE08A"})   -- (x, y) is the top left of the text
+bobsvi.rect(x, y, w, h, {0, 0, 0, 150})
 ```
 
 Coordinates and sizes are pixels of a 1080-line picture and scale with the real picture's height. The list is cleared
@@ -86,15 +86,15 @@ frames do not have it.
 ## Settings
 
 ```lua
-leonida.get("fps_cap")                 -- nil when this run does not have it
-local ok, why = leonida.set("fps_cap", 60)
-for _, name in ipairs(leonida.settings) do ... end
+bobsvi.get("fps_cap")                 -- nil when this run does not have it
+local ok, why = bobsvi.set("fps_cap", 60)
+for _, name in ipairs(bobsvi.settings) do ... end
 ```
 
 | Name | Value | Same as |
 |---|---|---|
-| `fps_cap` | frames a second 1 to 1000, `0` for none, `"game"` for the title's own pace | the F1 menu's FRAME RATE CAP, `LEONIDA_FPS_CAP` |
-| `dlss_sharpness` | 0 to 1 (there when the title's upscale is DLSS) | DLSS SHARPNESS, `LEONIDA_DLSS_SHARPNESS` |
+| `fps_cap` | frames a second 1 to 1000, `0` for none, `"game"` for the title's own pace | the F1 menu's FRAME RATE CAP, `BOBSVI_FPS_CAP` |
+| `dlss_sharpness` | 0 to 1 (there when the title's upscale is DLSS) | DLSS SHARPNESS, `BOBSVI_DLSS_SHARPNESS` |
 | `panel` | true or false (diagnostics builds) | the F3 panel |
 | `menu_scale` | 0.6 to 1.6 | F4, Settings, Menu, Menu size |
 | `game_speed` | 0.1 to 2 (experimental, `docs/mod-menu.md`) | F4, World, Game speed |
@@ -105,7 +105,7 @@ Nothing else of the runtime is reachable.
 ## Trainer menu pages
 
 ```lua
-local page = leonida.menu.page("My mod")
+local page = bobsvi.menu.page("My mod")
 local on   = page:toggle("Enabled", true, function(value) end, "help text")
 local num  = page:number("Amount", 2.5, {min = 0, max = 10, step = 0.5, decimals = 1, suffix = "x"}, function(value) end)
 page:action("Do it", function() end, "help text")
@@ -122,7 +122,7 @@ Single-player modding of the title's own memory, through the runtime's checked c
 `safecopy`): an address that is unmapped, or a write to a protected page, gives `nil` or `false` and never faults.
 
 ```lua
-local m = leonida.memory
+local m = bobsvi.memory
 m.read_u8 / read_u16 / read_u32 / read_i32 / read_u64 / read_f32 / read_f64 (address)   -- value or nil
 m.read_bytes(address [, n = 16])                                                          -- Lua string or nil (n <= 1 MiB)
 m.write_u8 / write_u16 / write_u32 / write_i32 / write_u64 / write_f32 / write_f64 (address, value)   -- true or false
@@ -145,15 +145,15 @@ written, not that it is sensible. Reads and writes race with the title's threads
 ## Misc
 
 ```lua
-leonida.api_version       -- 1. It changes only when something a mod may rely on does.
-leonida.version           -- the runtime's version, a string
-leonida.log("a", 1, tbl)  -- values joined by spaces, to the runtime's log (tracing target `lua`, the mod's name)
+bobsvi.api_version       -- 1. It changes only when something a mod may rely on does.
+bobsvi.version           -- the runtime's version, a string
+bobsvi.log("a", 1, tbl)  -- values joined by spaces, to the runtime's log (tracing target `lua`, the mod's name)
 print(...)                -- the same, joined by tabs
-leonida.screenshot()      -- the path the next frame is saved to, or nil and why (diagnostics builds)
-leonida.frame()           -- presents counted so far (as the Lua thread last saw them)
-leonida.time()            -- seconds since the mods started, a float
-leonida.read_file("data.txt")           -- the contents, or nil and why
-leonida.write_file("sub/data.txt", s)   -- true, or false and why
+bobsvi.screenshot()      -- the path the next frame is saved to, or nil and why (diagnostics builds)
+bobsvi.frame()           -- presents counted so far (as the Lua thread last saw them)
+bobsvi.time()            -- seconds since the mods started, a float
+bobsvi.read_file("data.txt")           -- the contents, or nil and why
+bobsvi.write_file("sub/data.txt", s)   -- true, or false and why
 require("helper")         -- helper.lua (or helper/init.lua; dots are folders) of the mod's own folder, run once
 ```
 
@@ -191,8 +191,8 @@ alone; a mod can have both. Load order is the folder names', sorted.
 ## The gate's driver mod
 
 `mods/gate_driver` takes a run from the title's menus into the world with no person, for in-game gates and A/Bs. It
-ships disabled: a run enables a copy of it in a mods folder of its own (`LEONIDA_MODS`). It needs
-`LEONIDA_GAME_ACTIONS=1`, for `leonida.player_position()`.
+ships disabled: a run enables a copy of it in a mods folder of its own (`BOBSVI_MODS`). It needs
+`BOBSVI_GAME_ACTIONS=1`, for `bobsvi.player_position()`.
 
 - **The menus.** It presses Enter only once frames have moved on since the last press, every 25 s, until the player's
   position is known. A start that takes minutes to compile pipelines does not throw its presses away.
@@ -204,12 +204,12 @@ ships disabled: a run enables a copy of it in a mods folder of its own (`LEONIDA
   minutes, and the player can stay held: `GATE CONTROL` then comes late, or `GATE FAIL no control` at 900 s.
 - **Then.** `idle` (the default) stands still, for measuring. `roam` walks a fixed loop: W, with short J and L turns
   (the stand-in pad's right stick turns the camera).
-- **Its log lines.** Through `leonida.log`, the log is also its heartbeat:
+- **Its log lines.** Through `bobsvi.log`, the log is also its heartbeat:
   - `GATE PRESS`, and `GATE PROBE ... placed` or `still` when holding W showed no control;
   - `GATE CONTROL t=... frame=... moved=... mode=...`;
   - `GATE MARK t=... frame=... <mode> from_control_m=...`, every 10 s. A cutscene can still follow control: the
     title moves the player for it, kilometres away, and puts them back after, to 0.0 again in `idle`;
-  - `GATE SHOT`, two screenshots at 10 s and 120 s after control (diagnostics builds), in `LEONIDA_SCREENSHOTS`
+  - `GATE SHOT`, two screenshots at 10 s and 120 s after control (diagnostics builds), in `BOBSVI_SCREENSHOTS`
     when set, else beside the runtime;
   - `GATE FAIL no position` or `GATE FAIL no control`, after 900 s.
 
@@ -217,18 +217,18 @@ ships disabled: a run enables a copy of it in a mods folder of its own (`LEONIDA
 - **Its settings.** A `gate.txt` beside the copy sets `mode = roam` and any number of `driver.lua`'s defaults
   (`give_up = 600`, ...), one a line.
 
-The logic is in `driver.lua`, which takes the calls it uses as an argument. `crates/leonida-lua` tests it on a stub
+The logic is in `driver.lua`, which takes the calls it uses as an argument. `crates/bobsvi-lua` tests it on a stub
 with a simulated clock. A route of your own, a saved place to start from and the run's screenshots are game data:
 keep them on your machine.
 
 ## What is not here, and why
 
-- `leonida.teleport(x, y, z [, hold_seconds])` (true line, or nil and why) and `leonida.player_position()` (x, y, z) move
+- `bobsvi.teleport(x, y, z [, hold_seconds])` (true line, or nil and why) and `bobsvi.player_position()` (x, y, z) move
   and read the player by memory, once the runtime knows where the player is (`docs/mod-menu.md`, "Teleport by memory").
-- God mode, wanted level, vehicles, weapons, weather, time of day: there is no `leonida.player` and no
-  `leonida.world` yet. With `LEONIDA_GAME_ACTIONS=1` the F4 menu does wanted level, time of day, weather and the
+- God mode, wanted level, vehicles, weapons, weather, time of day: there is no `bobsvi.player` and no
+  `bobsvi.world` yet. With `BOBSVI_GAME_ACTIONS=1` the F4 menu does wanted level, time of day, weather and the
   title's own cheats through the title's own code (`docs/mod-menu.md`, "Game actions"), and
-  `leonida.player_position()` is the ped's own position then; that is not offered to mods until it has run in the
+  `bobsvi.player_position()` is the ped's own position then; that is not offered to mods until it has run in the
   title. A mod that wants the rest has the memory API and has to find the addresses itself.
 - Anything online, any file outside the mod's folder, any process or library: not offered, on purpose.
 - No keys, decryption or protection workarounds, and no game data in the repository: a mod holds its own script and
@@ -237,15 +237,15 @@ keep them on your machine.
 ## Not tried yet
 
 Built, unit-tested and compiled into the runtime, but not run in the title: where the overlay lands on the real back
-buffer and how it looks with frame generation; that the `hold_keys` keys reach the title as `LEONIDA_KEYS_FILE`'s do;
+buffer and how it looks with frame generation; that the `hold_keys` keys reach the title as `BOBSVI_KEYS_FILE`'s do;
 the checked write on the title's guarded memory; a scan of the real 114 MB image (the time it takes); the menu
 callbacks over the real F4 menu; Linux (the code is portable, but key and pad reading return nothing off Windows
-for now). `cargo test -p leonida-gpu --features diagnostics --lib host::trainer` was not run (it draws on a GPU);
+for now). `cargo test -p bobsvi-gpu --features diagnostics --lib host::trainer` was not run (it draws on a GPU);
 the draw path for the mods' overlay is not covered by it.
 
 ## Tests
 
-`cargo test -p leonida-lua --lib` (the sandbox, event dispatch, a mod failing alone, endless loops, memory on a local
+`cargo test -p bobsvi-lua --lib` (the sandbox, event dispatch, a mod failing alone, endless loops, memory on a local
 buffer with unmapped, protected and out-of-range addresses, scans across chunks and holes, overlay, menu pages,
-settings, files, require, manifests, the API version) and `cargo test -p leonida-menu --lib` (the Mods page, the
+settings, files, require, manifests, the API version) and `cargo test -p bobsvi-menu --lib` (the Mods page, the
 overlay painter, injected keys, `Menu::replace_pages`). No GPU, no title.

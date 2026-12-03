@@ -625,7 +625,7 @@ vtable pointer of a public object.
 - **Slot 62** (call at `0x5825`) takes the measured `(D3D12_COMPUTE_PIPELINE_STATE_DESC*, 0, 0, riid, out)`. The PC
   runtime refuses the DLL's code (`E_FAIL`): it is not a PC shader. The DLL's pipeline function then returns
   `0x8000000d` (`0x4b85`), but the dispatch goes on, records the null pipeline and faults (`0x65ff`), which is where a
-  PC device stops. The Vulkan device (`LEONIDA_D3D12=vulkan`) takes the container: it hashes the kind-6 bytes of the
+  PC device stops. The Vulkan device (`BOBSVI_D3D12=vulkan`) takes the container: it hashes the kind-6 bytes of the
   `ACCC` part and creates the pipeline from the translated module, for the programs the build translated; others,
   and a malformed `FSPX` directory, are refused with `E_INVALIDARG`.
 - **Pipeline slot 11 sizes the compute scratch.** After either path succeeds (slot 67 jumps to `0x5833`), the DLL
@@ -696,7 +696,7 @@ bottom-of-pipe write model is VIctory's (crates/victory-gpu/src/list.rs, GPL-3.0
 it is a CPU write into the title's memory, made after the submission that recorded it has run. Both projects are
 cited for facts and for the model only, no code copied. The runtime has two writers for them, one per list: the list
 values (`runtime/shims/d3d12_xs_list_values.h`, on by default) for the lists they track, with the waits of slots 73
-and 74; and the GPU-label path (`runtime/src/vulkan_gpu_labels.h`, `LEONIDA_GPU_LABELS=1`) for the others. Both
+and 74; and the GPU-label path (`runtime/src/vulkan_gpu_labels.h`, `BOBSVI_GPU_LABELS=1`) for the others. Both
 land a write whose address is a GPU address arena offset in the arena, never at that number in host memory, and one
 on a page of xmem's that the title's view keeps `PAGE_NOACCESS` through xmem's own mapping of the physical page
 (`runtime/src/value_write_sink.h`).
@@ -954,7 +954,7 @@ the fence proxy, reads the data back, and makes residency calls that carry the h
 `device_proxy_test` gets its queue and fence through the registered `D3D12XboxCreateDevice` shim.
 
 The package-gated `bvh_builder_test` and `fsr_dispatch_test` stay at `SKIP (no package)` without
-`LEONIDA_GAME_DIR`, and they would not cover these paths if they ran. Neither creates a queue or a fence:
+`BOBSVI_GAME_DIR`, and they would not cover these paths if they ran. Neither creates a queue or a fence:
 the BVH builder's constructor calls device slots only, and `fsr_dispatch_test` records into a logging list it
 never executes. Neither DLL calls the device slots the proxies change (§3.5, §3.5a).
 
@@ -1037,7 +1037,7 @@ existing device proxy already follows that rule (`runtime/shims/d3d12_xs_device.
 
 ### 8.1 Licence
 
-Leonida is GPL-3.0-or-later. SCARAB is GPL-3.0-only and `americas-recomp` is GPL-2.0-only; both
+BobsVI is GPL-3.0-or-later. SCARAB is GPL-3.0-only and `americas-recomp` is GPL-2.0-only; both
 are cited for ABI facts only. No code, headers, generated stubs, comments or tables were copied
 from either project. The PE and disassembly facts in section 3 were produced locally from the
 shipped `XboxBvhBuilder.dll`; the public slot table was parsed from the installed Windows SDK

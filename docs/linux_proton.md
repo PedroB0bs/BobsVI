@@ -47,17 +47,17 @@ the layout the comments at their top describe (`/opt/leonida` for traces, overla
 
 - **Wine:** Proton Experimental's `files/bin/wine` with its own prefix (`WINEPREFIX`), `WINEDLLOVERRIDES="mscoree,mshtml="`.
 - **No network:** the title runs inside `unshare -rn` (new user and network namespace). Nothing is online.
-- **Backend:** `LEONIDA_D3D12=vulkan`, `LEONIDA_SHADERS=<translated library>`.
+- **Backend:** `BOBSVI_D3D12=vulkan`, `BOBSVI_SHADERS=<translated library>`.
 - **NVIDIA shader cache:** `__GL_SHADER_DISK_CACHE_SIZE` raised (the library is ~19 GB of SPIR-V) and
   `__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1`.
-- **Input:** a pad through GameInput/SDL3, or the keyboard pad (`LEONIDA_KEYBOARD_PAD=always`), or a script:
-  `LEONIDA_INPUT_SCRIPT=a@210,a@240` presses A at those seconds (any length since this branch; it was cut at 63
+- **Input:** a pad through GameInput/SDL3, or the keyboard pad (`BOBSVI_KEYBOARD_PAD=always`), or a script:
+  `BOBSVI_INPUT_SCRIPT=a@210,a@240` presses A at those seconds (any length since this branch; it was cut at 63
   characters before). The script also works in a build without SDL3, where it drives one scripted pad
   ([docs/gameinput.md](gameinput.md#scripted-input-without-sdl3)); pads and the keyboard pad need SDL3.
-- **Window:** frames are presented in the title's own window; `LEONIDA_PRESENT_WINDOW=own|hidden` chooses otherwise.
+- **Window:** frames are presented in the title's own window; `BOBSVI_PRESENT_WINDOW=own|hidden` chooses otherwise.
 
 Three setup mistakes each give a blank or empty picture without an error: the executable's embedded shaders missing
-from the library (`exe/index.json`), a build without SDL3 and without `LEONIDA_INPUT_SCRIPT` (no pad, so nothing
+from the library (`exe/index.json`), a build without SDL3 and without `BOBSVI_INPUT_SCRIPT` (no pad, so nothing
 gets past the first prompt; set a script, or build with SDL3 for a pad or the keyboard pad), and a BCPack predictor
 file that was never generated (`tools/build_dstorage_history.py`; without it the loading art and most BC7 textures
 stay empty).
@@ -73,8 +73,8 @@ scripts/run_game_wine.sh --build <build folder or checkout> --exe <game executab
     --shaders <translated library> --out <new run folder> --device 1002:744c --seconds 600
 ```
 
-`--help` lists every input. Each path comes from an argument or from `LEONIDA_GAME_EXE`, `LEONIDA_GAME_DIR` and
-`LEONIDA_SHADERS`; `WINE` names another Wine (Proton's `files/bin/wine`), and `WINEPREFIX` (or `--prefix`) a prefix to
+`--help` lists every input. Each path comes from an argument or from `BOBSVI_GAME_EXE`, `BOBSVI_GAME_DIR` and
+`BOBSVI_SHADERS`; `WINE` names another Wine (Proton's `files/bin/wine`), and `WINEPREFIX` (or `--prefix`) a prefix to
 reuse instead of a new one in the run folder.
 
 What it needs:
@@ -92,7 +92,7 @@ What it needs:
 What it does:
 
 - **Sound off:** Wine's audio drivers are disabled through `WINEDLLOVERRIDES`, PulseAudio, PipeWire and ALSA point
-  at nothing, and `LEONIDA_AUDIO=silent` makes the runtime serve its silent output endpoint
+  at nothing, and `BOBSVI_AUDIO=silent` makes the runtime serve its silent output endpoint
   ([runtime_imports.md](runtime_imports.md)); the summary says whether it was served.
 - **Limits:** a hard time limit (`--seconds`, then SIGTERM and SIGKILL 10 s later), a lock so one run happens at a
   time (`--lock`, by default in `XDG_RUNTIME_DIR`), and teardown of Wine and the whole session on exit, time-out or
@@ -105,10 +105,10 @@ What it does:
   `MESA_GLSL_CACHE_DIR`, NVIDIA's `__GL_SHADER_DISK_CACHE_PATH`) wins over it. A fresh run unsets them and empties
   the run folder's `session/cache`, so it is cold; with a kept cache the caller's variables stay.
 - **Traces:** `gta6rt --run` with `--trace` and `--trace-d3d12`, a fresh `--overlay` and save folder in the run
-  folder. Every other `LEONIDA_*` variable reaches the runtime unchanged, so `LEONIDA_INPUT_SCRIPT=a@210,a@240`
+  folder. Every other `BOBSVI_*` variable reaches the runtime unchanged, so `BOBSVI_INPUT_SCRIPT=a@210,a@240`
   presses A as above. Arguments after `--` go to `gta6rt`. The
   [Linux, Wine, NVIDIA section of running.md](running.md#linux-wine-nvidia-geforce-rtx-3060-12-gb) reports runs
-  with a local change that leaves this trace off (`LEONIDA_NO_TRACE_D3D12=1`); `main`'s script always passes
+  with a local change that leaves this trace off (`BOBSVI_NO_TRACE_D3D12=1`); `main`'s script always passes
   `--trace-d3d12`.
 - **Summary:** `tools/game_run_summary.py` prints the run time, how it ended, exceptions by code, D3D12 calls by
   outcome, presents, the most frequent failing calls, the cgroup's peak memory and the `[rt]` lines by category
@@ -206,10 +206,10 @@ they were found.
    single-wave barrier fallback").
    The auto mode now leaves CPU devices out when a GPU is listed and names the device that decided.
 3. **Fill the pipeline journal with the runtime itself.** `gta6rt --precompile-pipelines --threads 16`, under Wine,
-   with the environment of the game run (`LEONIDA_SHADERS`, `LEONIDA_PIPELINE_CACHE_DIR`, `LEONIDA_DEVICE_FAULT`;
+   with the environment of the game run (`BOBSVI_SHADERS`, `BOBSVI_PIPELINE_CACHE_DIR`, `BOBSVI_DEVICE_FAULT`;
    `--precompile-pipelines` in [d3d12_vulkan.md](d3d12_vulkan.md)). It built 3,693 compute pipelines; the next boot took
    1,900 of them from the journal in 0.1 s of driver time, and the menus ran at 30 frames/s instead of under one.
-   That run left out the programs `LEONIDA_SKIP_COMPUTE` named, which kept them out of the journal; the pre-compile
+   That run left out the programs `BOBSVI_SKIP_COMPUTE` named, which kept them out of the journal; the pre-compile
    now builds them too unless it is given `--skip-listed`.
    The `pipeline_cache.bin` that `make_game.py`'s pipelines stage writes with `vk_pipeline_check` gave no hits: 0 of
    5,526 journal pipeline keys were in its 29,861 objects (9 shader binaries were identical, so the machine code
@@ -233,17 +233,17 @@ they were found.
    than runs with the skip list: one stopped submitting after 404 s with the GPU idle, the other lost the device
    about 214 s in with every queue idle, a loss that also happens with the skip list set
    ([running.md](running.md#settings-every-platform-needs)). Whether their output is correct is not measured, so the
-   longest runs still leave them out. `LEONIDA_RT_AS=off` drops acceleration-structure builds and copies, and
-   `LEONIDA_SKIP_COMPUTE=<name>,<name>,...` with those programs' `lib_cs_NNNNN` names (picked by module size from
+   longest runs still leave them out. `BOBSVI_RT_AS=off` drops acceleration-structure builds and copies, and
+   `BOBSVI_SKIP_COMPUTE=<name>,<name>,...` with those programs' `lib_cs_NNNNN` names (picked by module size from
    `library/index.json`) drops their dispatches at play. The picture then lacks whatever those passes draw.
 5. **Keep the title's hang watchdog kicked.** The title exits on purpose (a write to address 0) when its main loop has
-   not reported for 30 s, which a world load under the runtime exceeds. `LEONIDA_TITLE_WATCHDOG=0` defuses it only
-   together with `LEONIDA_TITLE_WATCHDOG_KICK=<trap RVA>,<kick RVA>` (hex; `runtime/src/main.cpp`); the two values are
+   not reported for 30 s, which a world load under the runtime exceeds. `BOBSVI_TITLE_WATCHDOG=0` defuses it only
+   together with `BOBSVI_TITLE_WATCHDOG_KICK=<trap RVA>,<kick RVA>` (hex; `runtime/src/main.cpp`); the two values are
    measured locally and never committed. With `=0` alone the loader logs that the watchdog stays armed.
 
-The rest of that run's environment came from a Linux/Proton report on an RTX 3090: `LEONIDA_ASYNC_PIPELINES=0`,
-`LEONIDA_DEVICE_TYPE=6`, `LEONIDA_MAP_READBACK=1`, `LEONIDA_TITLE_WINDOWS_MB=4096`, `LEONIDA_FRAME_PACING=1` and
-`LEONIDA_PRESENT_NO_TEAR=1`. Still wrong after it: frames alternate between white-out, a correct picture and black;
+The rest of that run's environment came from a Linux/Proton report on an RTX 3090: `BOBSVI_ASYNC_PIPELINES=0`,
+`BOBSVI_DEVICE_TYPE=6`, `BOBSVI_MAP_READBACK=1`, `BOBSVI_TITLE_WINDOWS_MB=4096`, `BOBSVI_FRAME_PACING=1` and
+`BOBSVI_PRESENT_NO_TEAR=1`. Still wrong after it: frames alternate between white-out, a correct picture and black;
 some geometry is drawn in the wrong place; VRAM reached 18.3 of 22.3 GB; the run ended on a breakpoint in the title
 after 12 minutes.
 

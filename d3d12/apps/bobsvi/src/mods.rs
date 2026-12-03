@@ -1,4 +1,4 @@
-//! The Mods page's part of tools/leonida_mods.py: every mods\*\mod.json with its name, whether it is enabled and how
+//! The Mods page's part of tools/bobsvi_mods.py: every mods\*\mod.json with its name, whether it is enabled and how
 //! many archetype swaps it has, checked as that tool (and the runtime) checks it; and switching `enabled`, written
 //! back as that tool writes it.
 

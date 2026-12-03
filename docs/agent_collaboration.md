@@ -53,7 +53,7 @@ RUNS:     <n>, or "0, read-only"
 EVIDENCE: <one tag per claim: MEASURED | READ IN CODE | ASSUMED>
 ```
 
-`RECIPE` shortens what [running.md](running.md#reporting) asks for: every `LEONIDA_*` variable that differs from the
+`RECIPE` shortens what [running.md](running.md#reporting) asks for: every `BOBSVI_*` variable that differs from the
 section named, or from the defaults where that section says TBD. Never the watchdog's values. A run on a profile
 that section does not cover says so: a recipe checked on one profile can behave differently on another.
 

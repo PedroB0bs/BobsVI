@@ -170,7 +170,7 @@ range 1.60–6.37 ms); 100k `divergent_miss` ran 19 iterations (median 281.51 ms
 - **System:** GeForce RTX 3070 8,192 MiB (`0x10de:0x2488`, subsys `0x404e1458`), PCIe 3.0 x16 (B450 AORUS M), ReBAR
   Off (256 MiB BAR1, 227 MiB used / 29 MiB free at idle; 214 MiB Vulkan heap 2), subgroup size 32, NVIDIA 621.24
   (Vulkan 1.4.357), Windows 11 Pro 26H2 (26300.9974), Windows SDK 10.0.26100+, Vulkan headers 1.4.363.0
-  (`-DLEONIDA_VULKAN_HEADERS_FETCH=ON`), Visual Studio 18 Professional (MSVC 19.51.36260.0), `RelWithDebInfo` via
+  (`-DBOBSVI_VULKAN_HEADERS_FETCH=ON`), Visual Studio 18 Professional (MSVC 19.51.36260.0), `RelWithDebInfo` via
   CMake + Ninja.
 
 Replay on Windows:

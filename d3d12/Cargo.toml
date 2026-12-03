@@ -13,17 +13,17 @@ publish = false
 
 [workspace.dependencies]
 # Internal crates
-leonida-core = { path = "crates/leonida-core" }
-leonida-pe = { path = "crates/leonida-pe" }
-leonida-loader = { path = "crates/leonida-loader" }
-leonida-hle = { path = "crates/leonida-hle" }
-leonida-gpu = { path = "crates/leonida-gpu" }
-leonida-shader = { path = "crates/leonida-shader" }
-leonida-formats = { path = "crates/leonida-formats" }
-leonida-pipeline = { path = "crates/leonida-pipeline" }
-leonida-game = { path = "crates/leonida-game" }
-leonida-menu = { path = "crates/leonida-menu" }
-leonida-lua = { path = "crates/leonida-lua" }
+bobsvi-core = { path = "crates/bobsvi-core" }
+bobsvi-pe = { path = "crates/bobsvi-pe" }
+bobsvi-loader = { path = "crates/bobsvi-loader" }
+bobsvi-hle = { path = "crates/bobsvi-hle" }
+bobsvi-gpu = { path = "crates/bobsvi-gpu" }
+bobsvi-shader = { path = "crates/bobsvi-shader" }
+bobsvi-formats = { path = "crates/bobsvi-formats" }
+bobsvi-pipeline = { path = "crates/bobsvi-pipeline" }
+bobsvi-game = { path = "crates/bobsvi-game" }
+bobsvi-menu = { path = "crates/bobsvi-menu" }
+bobsvi-lua = { path = "crates/bobsvi-lua" }
 
 # External crates
 anyhow = "1.0.104"
@@ -46,7 +46,7 @@ walkdir = "2.5.1"
 tempfile = "3.27.0"
 # Opus decoding for the console's audio decoder (BSD-3-Clause, pure Rust).
 opus-pure = "0.2.4"
-# The Lua modding API (`crates/leonida-lua`): Lua 5.4 built from source (MIT).
+# The Lua modding API (`crates/bobsvi-lua`): Lua 5.4 built from source (MIT).
 mlua = { version = "0.12.3", features = ["lua54", "vendored"] }
 
 [workspace.lints.rust]
@@ -78,14 +78,14 @@ opt-level = 2
 debug = "line-tables-only"
 
 # The development build: release code generation plus the `diagnostics`
-# feature (`cargo build --profile diag -p leonida --features diagnostics`),
+# feature (`cargo build --profile diag -p bobsvi-runtime --features diagnostics`),
 # kept in its own folder so it does not evict the plain release build.
 [profile.diag]
 inherits = "release"
 
-# Leonida: the build to play with. The diag build's code and switches (the launchers' settings are diagnostics
+# BobsVI: the build to play with. The diag build's code and switches (the launchers' settings are diagnostics
 # switches), optimized across crates: thin LTO and one code generation unit per crate. It takes several minutes to
-# build, so development stays on `diag`. `cargo build --profile play -p leonida --features diagnostics[,dlss]`.
+# build, so development stays on `diag`. `cargo build --profile play -p bobsvi-runtime --features diagnostics[,dlss]`.
 [profile.play]
 inherits = "diag"
 lto = "thin"

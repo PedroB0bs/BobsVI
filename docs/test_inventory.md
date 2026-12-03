@@ -1,6 +1,6 @@
 # Synthetic Test Inventory & Subsystem Map (DX-10)
 
-This document provides the authoritative subsystem test map and prerequisite catalog for Leonida, implemented under roadmap task **DX-10**.
+This document provides the authoritative subsystem test map and prerequisite catalog for BobsVI, implemented under roadmap task **DX-10**.
 
 ## Overview
 
@@ -36,6 +36,6 @@ python -I tools/test_inventory.py --gaps
 
 ## Retail-Gated & Optional Retail Checks (`--gaps`)
 
-`--gaps` surfaces files mentioning `LEONIDA_GAME_DIR`, `LEONIDA_MOVIE`, or `requires_retail_package`, labelling them with `retail_requirement`:
-- **`optional`**: Tests whose primary suite runs synthetically and only execute an optional retail leg when `LEONIDA_GAME_DIR`/`LEONIDA_MOVIE` is set (printing `SKIP` otherwise, such as `pe_loader_test.cpp`). These still count toward `synthetic` coverage.
+`--gaps` surfaces files mentioning `BOBSVI_GAME_DIR`, `BOBSVI_MOVIE`, or `requires_retail_package`, labelling them with `retail_requirement`:
+- **`optional`**: Tests whose primary suite runs synthetically and only execute an optional retail leg when `BOBSVI_GAME_DIR`/`BOBSVI_MOVIE` is set (printing `SKIP` otherwise, such as `pe_loader_test.cpp`). These still count toward `synthetic` coverage.
 - **`required`**: Tests strictly gated on retail package prerequisites.

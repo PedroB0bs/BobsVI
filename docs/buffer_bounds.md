@@ -19,7 +19,7 @@ measured natively on AMD GPUs (SHADER-116). The translator reads this field and 
 
 The runtime writes mode 3 for raw SRVs/UAVs, mode 0 for structured views and mode 1 for typed views.
 API-created CBVs mirror the observed inline console descriptor (mode 0, 16-byte rows).
-`LEONIDA_CBV_RAW=1` selects mode 3 with a byte count. Root views carry a GPU VA.
+`BOBSVI_CBV_RAW=1` selects mode 3 with a byte count. Root views carry a GPU VA.
 
 - **RDNA2 follows Mesa's GFX11 column**, not the GFX10 one: of 732 cases, 729 match GFX11 and 696 match GFX10.
   Every GFX10 miss is an access that only partly fits, for example a raw buffer with `N = 3` read at offset 0.

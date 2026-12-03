@@ -111,6 +111,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "bobsvi-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde",
+ "tempfile",
+ "thiserror",
+ "toml",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "bobsvi-formats"
+version = "0.1.0"
+
+[[package]]
+name = "bobsvi-game"
+version = "0.1.0"
+dependencies = [
+ "memchr",
+ "zlib-rs",
+]
+
+[[package]]
 name = "bobsvi-glyphs"
 version = "0.1.0"
 dependencies = [
@@ -119,11 +143,130 @@ dependencies = [
 ]
 
 [[package]]
+name = "bobsvi-gpu"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "bobsvi-formats",
+ "bobsvi-lua",
+ "bobsvi-menu",
+ "bobsvi-pipeline",
+ "bobsvi-shader",
+ "mimalloc",
+ "tempfile",
+ "tracing",
+ "windows",
+ "windows-sys",
+ "zlib-rs",
+]
+
+[[package]]
+name = "bobsvi-hle"
+version = "0.1.0"
+dependencies = [
+ "bobsvi-formats",
+ "bobsvi-gpu",
+ "bobsvi-loader",
+ "bobsvi-menu",
+ "bobsvi-pe",
+ "opus-pure",
+ "tempfile",
+ "tracing",
+ "windows",
+ "windows-core",
+ "windows-sys",
+ "zlib-rs",
+]
+
+[[package]]
+name = "bobsvi-loader"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "bobsvi-core",
+ "bobsvi-pe",
+ "tempfile",
+ "thiserror",
+ "tracing",
+ "windows-sys",
+]
+
+[[package]]
+name = "bobsvi-lua"
+version = "0.1.0"
+dependencies = [
+ "bobsvi-menu",
+ "mlua",
+ "tempfile",
+ "tracing",
+ "windows-sys",
+]
+
+[[package]]
+name = "bobsvi-menu"
+version = "0.1.0"
+dependencies = [
+ "windows-sys",
+ "zlib-rs",
+]
+
+[[package]]
+name = "bobsvi-pe"
+version = "0.1.0"
+dependencies = [
+ "object",
+ "thiserror",
+]
+
+[[package]]
+name = "bobsvi-pipeline"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "bobsvi-core",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
+name = "bobsvi-runtime"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "bobsvi-core",
+ "bobsvi-game",
+ "bobsvi-gpu",
+ "bobsvi-hle",
+ "bobsvi-loader",
+ "bobsvi-lua",
+ "bobsvi-menu",
+ "bobsvi-pe",
+ "bobsvi-shader",
+ "clap",
+ "memchr",
+ "walkdir",
+]
+
+[[package]]
 name = "bobsvi-setup"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "tempfile",
+ "windows-sys",
+ "zlib-rs",
+]
+
+[[package]]
+name = "bobsvi-shader"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+ "windows",
  "windows-sys",
  "zlib-rs",
 ]
@@ -293,149 +436,6 @@ name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
-
-[[package]]
-name = "leonida"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "blake3",
- "clap",
- "leonida-core",
- "leonida-game",
- "leonida-gpu",
- "leonida-hle",
- "leonida-loader",
- "leonida-lua",
- "leonida-menu",
- "leonida-pe",
- "leonida-shader",
- "memchr",
- "walkdir",
-]
-
-[[package]]
-name = "leonida-core"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "serde",
- "tempfile",
- "thiserror",
- "toml",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "leonida-formats"
-version = "0.1.0"
-
-[[package]]
-name = "leonida-game"
-version = "0.1.0"
-dependencies = [
- "memchr",
- "zlib-rs",
-]
-
-[[package]]
-name = "leonida-gpu"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "blake3",
- "leonida-formats",
- "leonida-lua",
- "leonida-menu",
- "leonida-pipeline",
- "leonida-shader",
- "mimalloc",
- "tempfile",
- "tracing",
- "windows",
- "windows-sys",
- "zlib-rs",
-]
-
-[[package]]
-name = "leonida-hle"
-version = "0.1.0"
-dependencies = [
- "leonida-formats",
- "leonida-gpu",
- "leonida-loader",
- "leonida-menu",
- "leonida-pe",
- "opus-pure",
- "tempfile",
- "tracing",
- "windows",
- "windows-core",
- "windows-sys",
- "zlib-rs",
-]
-
-[[package]]
-name = "leonida-loader"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "blake3",
- "leonida-core",
- "leonida-pe",
- "tempfile",
- "thiserror",
- "tracing",
- "windows-sys",
-]
-
-[[package]]
-name = "leonida-lua"
-version = "0.1.0"
-dependencies = [
- "leonida-menu",
- "mlua",
- "tempfile",
- "tracing",
- "windows-sys",
-]
-
-[[package]]
-name = "leonida-menu"
-version = "0.1.0"
-dependencies = [
- "windows-sys",
- "zlib-rs",
-]
-
-[[package]]
-name = "leonida-pe"
-version = "0.1.0"
-dependencies = [
- "object",
- "thiserror",
-]
-
-[[package]]
-name = "leonida-pipeline"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "blake3",
- "leonida-core",
- "tempfile",
- "tracing",
-]
-
-[[package]]
-name = "leonida-shader"
-version = "0.1.0"
-dependencies = [
- "thiserror",
- "windows",
- "windows-sys",
- "zlib-rs",
-]
 
 [[package]]
 name = "libc"

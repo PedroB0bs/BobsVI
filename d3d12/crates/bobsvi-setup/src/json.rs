@@ -1,4 +1,4 @@
-//! A small JSON reader for the two files `setup` reads: the launcher's settings (%APPDATA%\Leonida\launcher.json)
+//! A small JSON reader for the two files `setup` reads: the launcher's settings (%APPDATA%\BobsVI\launcher.json)
 //! and the game's version manifest (game\xbox-1.0.2.1.json). Objects keep their order, as ConvertFrom-Json's do,
 //! and numbers keep their text.
 

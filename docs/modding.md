@@ -9,12 +9,12 @@ the game uses, and says what to swap. Everything stays on your own PC, like the 
 
 ## Where mods go
 
-`gta6rt` looks in a `mods` folder next to `gta6rt.exe` (the port's folder, `Documents\Leonida` by
+`gta6rt` looks in a `mods` folder next to `gta6rt.exe` (the port's folder, `Documents\BobsVI` by
 default), or in the folder `--mods DIR` names. Each mod is a folder with a `mod.json`; a folder without
 one is ignored. Folders load in name order, and a later one wins when two swap the same model.
 
 ```text
-Documents\Leonida\
+Documents\BobsVI\
   gta6rt.exe
   mods\
     mandy_prison_intro\
@@ -29,9 +29,9 @@ At start the runtime prints what it loaded, for example:
 [rt] mods: 1 archetype swap(s) loaded; not applied yet: the archetype lookup hook for this executable is not known
 ```
 
-## Managing them (`tools/leonida_mods.py`)
+## Managing them (`tools/bobsvi_mods.py`)
 
-`tools/leonida_mods.py` is the small mod manager. It writes only in the port's `mods` folder: it can create,
+`tools/bobsvi_mods.py` is the small mod manager. It writes only in the port's `mods` folder: it can create,
 install, list, check, enable, disable, pack and remove mods. A package is a normal ZIP file (the `.leonidamod`
 extension is only a name) with `mod.json` at its top level or inside one top-level folder. The installer refuses
 paths that climb out of the package, links and manifests the runtime would reject; it never goes online and never
@@ -46,13 +46,13 @@ standard-library code as the CLI below.
 Point `--port` at the built port (the folder with `gta6rt.exe` and `game_path.txt`), or `--dir` at a mods folder:
 
 ```powershell
-python -I tools/leonida_mods.py gui
-python -I tools/leonida_mods.py --port "D:\Games\Leonida" list
-python -I tools/leonida_mods.py --port "D:\Games\Leonida" install .\mandy.zip
-python -I tools/leonida_mods.py --port "D:\Games\Leonida" new lucia_to_mandy `
+python -I tools/bobsvi_mods.py gui
+python -I tools/bobsvi_mods.py --port "D:\Games\BobsVI" list
+python -I tools/bobsvi_mods.py --port "D:\Games\BobsVI" install .\mandy.zip
+python -I tools/bobsvi_mods.py --port "D:\Games\BobsVI" new lucia_to_mandy `
     --name "Mandy" --game-version 1.0.2.1 --swap player_story000_00=cs_mandy
-python -I tools/leonida_mods.py --port "D:\Games\Leonida" disable mandy_prison_intro
-python -I tools/leonida_mods.py --dir "D:\Games\Leonida\mods" check
+python -I tools/bobsvi_mods.py --port "D:\Games\BobsVI" disable mandy_prison_intro
+python -I tools/bobsvi_mods.py --dir "D:\Games\BobsVI\mods" check
 ```
 
 `pack` writes an installed folder back to a ZIP for sharing; `uninstall` removes it. A package carries any file name
@@ -61,7 +61,7 @@ is not (a device name such as `con.txt`, a trailing dot, a `:`), since `install`
 launcher for the same options `gta6rt` already takes:
 
 ```powershell
-python -I tools/leonida_mods.py --port "D:\Games\Leonida" run --archetype-lookup 1A2B3C0
+python -I tools/bobsvi_mods.py --port "D:\Games\BobsVI" run --archetype-lookup 1A2B3C0
 ```
 
 Without the measured `--archetype-lookup` RVA the runtime still loads and reports the manifests but the swaps are

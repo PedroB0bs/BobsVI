@@ -1,19 +1,19 @@
-# The Leonida Launcher
+# The BobsVI Launcher
 
 > **BobsVI:** the launcher is `bobsvi` now (`d3d12/apps/bobsvi`, Rust and Win32), opened by `BobsVI.bat` or
-> `Launcher.bat`. This page describes the upstream Python launcher (`tools/leonida_launcher.py`) it replaces, page for
+> `Launcher.bat`. This page describes the upstream Python launcher (`tools/bobsvi_launcher.py`) it replaces, page for
 > page; the Saves page and the mod manager window are not carried over (Mods opens the mods folder).
 
 A desktop window for the port, in the usual shape of a game launcher: a narrow navigation column on the left, a hero
-area with a big PLAY button, a status line and pages. It is Leonida's own design: no other company's name, logo, font
+area with a big PLAY button, a status line and pages. It is BobsVI's own design: no other company's name, logo, font
 or artwork, and no game assets in the repository. The hero shows the newest screenshot you have taken (read at run
-time from the runtime's `screenshots` folder next to `leonida.exe`, else `%LOCALAPPDATA%\Leonida\captures`), or a
+time from the runtime's `screenshots` folder next to `bobsvi-runtime.exe`, else `%LOCALAPPDATA%\BobsVI\captures`), or a
 generated gradient. It is not an official product.
 
 ## Starting it
 
 - Windows: double-click `Launcher.bat` at the repository root (it finds Python 3.12 or newer, like `Mods.bat`).
-- Linux: `python3 tools/leonida_launcher.py` (needs Tkinter: the `python3-tk` package).
+- Linux: `python3 tools/bobsvi_launcher.py` (needs Tkinter: the `python3-tk` package).
 - `BobsVI.bat`: the same launcher under the name BobsVI, whose PLAY adds `-SettingsFile profiles\bobsvi.txt`
   ([bobsvi.md](bobsvi.md)).
 
@@ -21,7 +21,7 @@ Open it with a plain double-click, not as administrator: NVIDIA's driver keeps a
 another folder, so what normal starts prepared is compiled again while the game runs. The window says so in its
 title and its hint line, and PLAY asks first.
 
-Standard library only (`tools/leonida_launcher.py`).
+Standard library only (`tools/bobsvi_launcher.py`).
 
 ## Pages
 
@@ -41,9 +41,9 @@ Standard library only (`tools/leonida_launcher.py`).
   (`-Adapter`: part of its name or `#1`; a name the script would refuse is not saved, and Save says so). On Linux only
   the game folder and the profile are used.
 - **Mods**: the `mods\*\mod.json` of the mods folder (this repository's `mods` unless changed), with the enabled flag
-  written back as the mod manager does it (`tools/leonida_mods.py`); a button opens that manager.
+  written back as the mod manager does it (`tools/bobsvi_mods.py`); a button opens that manager.
 - **Saves**: the D3D12 runtime's saves under the data folder, `<data>\data\7952987A\saves\<user id>\<configuration>\<Name>~<FNV-1a 64
-  hex>\v<N>\{0, 1, manifest}` (`d3d12/crates/leonida-hle/src/modules/xgamesave.rs`; `tools/leonida_saves.py`). Containers and
+  hex>\v<N>\{0, 1, manifest}` (`d3d12/crates/bobsvi-hle/src/modules/xgamesave.rs`; `tools/bobsvi_saves.py`). Containers and
   their blobs are listed with size, modified time and the newest readable version. Actions: back up one container or
   all (a ZIP in `<data>\save-backups`), restore from a backup (confirmation, and the current saves are backed up
   first), duplicate a container under a new name, delete (the folder is moved to `save-backups\deleted`, not erased),
@@ -54,17 +54,17 @@ Standard library only (`tools/leonida_launcher.py`).
   which asks before each install: Visual Studio's C++ build tools, Rust, the DLSS files, Windows 10's newer Direct3D 12
   and the runtime build), fetch NVIDIA's DLSS files (`d3d12\Get-NVIDIA-DLSS.cmd`, after a confirmation: about 70 MB from NVIDIA's
   GitHub), rebuild the runtime (`d3d12\scripts\build-nvidia.ps1`), open the logs folder
-  (`%LOCALAPPDATA%\Leonida\logs`) and the screenshots folder. The four scripts are Windows only.
+  (`%LOCALAPPDATA%\BobsVI\logs`) and the screenshots folder. The four scripts are Windows only.
 - **About**: what the port is, that it runs your own copy, the credits (see `d3d12/README.md`) and the licence.
 
 ## Settings file
 
-`%APPDATA%\Leonida\launcher.json` (Linux: `~/.config/leonida/launcher.json`), written when you press Save or close the
+`%APPDATA%\BobsVI\launcher.json` (Linux: `~/.config/BobsVI/launcher.json`), written when you press Save or close the
 window. Unknown or mistyped keys are ignored.
 
 ## Tests
 
-`python -I tests/test_leonida_saves.py` does the same for the Saves page on fake save trees. `python -I tests/test_leonida_launcher.py` covers the parts without a window: reading and writing the settings, the
+`python -I tests/test_bobsvi_saves.py` does the same for the Saves page on fake save trees. `python -I tests/test_bobsvi_launcher.py` covers the parts without a window: reading and writing the settings, the
 command line each option produces (checked against the switch names in `scripts/play-d3d12.ps1`), the mod list and
 the newest-picture search.
 
@@ -87,7 +87,7 @@ the newest-picture search.
   does not edit values: that would write saves the title may reject, on the strength of a guess. What is offered is
   replacing a whole blob with a file you changed yourself (export, change, import), with the backup and the new
   version described above; a changed size no longer matches the header blob, which the page warns about.
-- Nothing from a real save is in the repository: `tests/test_leonida_saves.py` builds its own fake trees.
+- Nothing from a real save is in the repository: `tests/test_bobsvi_saves.py` builds its own fake trees.
 
 ## The HTML launcher (`launcher/`, in progress)
 
@@ -101,7 +101,7 @@ tools print the command they would run. `Launcher.bat` still opens the Tkinter w
   header for `/api`, a cookie for pictures and the event stream). Mods, saves and captures are named by folder, name
   or index, never by path.
 - The picture behind PLAY: the one chosen in Settings, else the newest `background.webp`, `.png` or `.jpg` in the
-  launcher's settings folder (`%APPDATA%\Leonida`), else the newest capture, else art the page draws. When there is
+  launcher's settings folder (`%APPDATA%\BobsVI`), else the newest capture, else art the page draws. When there is
   none, the server fetches the game's key art from rockstargames.com once and keeps it there as `background.jpg` (or
   `.webp`, by what comes back); `--no-art` leaves it. The request names a plain browser and nothing about you or the
   project. The picture is never part of the repository. That download is the launcher's only internet access.

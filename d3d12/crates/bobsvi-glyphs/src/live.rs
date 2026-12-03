@@ -5,7 +5,7 @@
 //! (`pc`), then the PlayStation picture (`ps`) on top, its first piece named `p`. The title's own ActionScript block
 //! is kept and extended: five static `Number` slots on `Main` (`lnLo`, `lnFamily`, `lnHi`, `lnMade`, `lnShown`),
 //! four static methods that show one set or the other, and a call to `Main.lnInit(this)` in each symbol class's
-//! constructor. The runtime (leonida-hle, `modules/glyphs.rs` and `glyphs/live.rs`) finds `lnLo, lnFamily, lnHi` in
+//! constructor. The runtime (bobsvi-hle, `modules/glyphs.rs` and `glyphs/live.rs`) finds `lnLo, lnFamily, lnHi` in
 //! the title's memory by the sentinels, which `Main`'s static initialiser makes from their halves, so they are
 //! never in the file.
 

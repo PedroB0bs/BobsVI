@@ -1,4 +1,4 @@
-//! The launcher window: tools/leonida_launcher.py's, drawn with Win32 through windows-sys. The pages are the same
+//! The launcher window: tools/bobsvi_launcher.py's, drawn with Win32 through windows-sys. The pages are the same
 //! (Play, Settings, Mods, Tools, About; Saves stays with the Python tool it is built on), and so are the settings
 //! file, the commands the buttons run and the questions asked before them. What the Python launcher ran as
 //! PowerShell and Python, this runs as `bobsvi.exe <command>`: PLAY is `bobsvi play ...`, the Tools buttons are
@@ -49,9 +49,10 @@ const STOP_HOT: COLORREF = rgb(0xe2706c);
 const STOP_DOWN: COLORREF = rgb(0xb8433f);
 const WHITE: COLORREF = rgb(0xffffff);
 
-const ABOUT: &str = "Leonida is a compatibility runtime that runs your own copy of the Xbox Series build of GTA VI on a PC: a loader that maps the game's executable and a Direct3D 12 layer that draws its frames on your graphics card. It is an unofficial, independent project. It is not made, endorsed or supported by the game's publisher, and it contains none of the game: you build it from a copy you own, and nothing goes online.
+const ABOUT: &str = "BobsVI is a compatibility runtime that runs your own copy of the Xbox Series build of GTA VI on a PC: a loader that maps the game's executable and a Direct3D 12 layer that draws its frames on your graphics card. It is an unofficial, independent project. It is not made, endorsed or supported by the game's publisher, and it contains none of the game: you build it from a copy you own, and nothing goes online.
 
 Built on the work of others (full credits in d3d12/README.md):
+  - Leonida by NotRexed and Leonida Continued (ProjectLeonida/mandy) with their contributors: the project BobsVI comes from, whose name this code carried until 2026-12-03
   - VIctory by Marvisak and its contributors: the loader, the runtime services, the Direct3D 12 back end, the shader recompiler
   - avatarmanz/VIctory-7900XTX, the fork this one started from
   - fxceless/victory-fork, DexNom/VIctory, Belobug/VIctory-Belobug-AMD, FQY55kai/ZJOU-VICTORY, myokex/victory-amd, and the people named in d3d12/README.md
@@ -73,7 +74,7 @@ const PAGES: [(Page, &str); 5] =
 
 const FOLDERS: [(&str, &str); 3] = [
     ("Game folder", "The folder of your own copy, the one with game_scarlett_master.exe."),
-    ("Data folder", "Shader caches and saves. Empty: the default (%LOCALAPPDATA%\\Leonida\\d3d12)."),
+    ("Data folder", "Shader caches and saves. Empty: the default (%LOCALAPPDATA%\\BobsVI\\d3d12)."),
     ("Mods folder", "Empty: the mods folder of this repository."),
 ];
 
@@ -539,7 +540,7 @@ fn scene(app: &App) -> Scene {
             sc.text(rect(x0 + d(40), d(56) - d(40), cw - d(80), d(80)), "GTA VI", f.hero, TEXT, LEFT_LINE);
             sc.text(
                 rect(x0 + d(42), d(112) - d(14), cw - d(84), d(28)),
-                format!("{BRAND}, on the Leonida runtime (unofficial)"),
+                format!("{BRAND}, on the BobsVI runtime (unofficial)"),
                 f.sub,
                 MUTED,
                 LEFT_LINE,
@@ -1850,7 +1851,7 @@ mod tests {
 
     #[test]
     fn output_lines_lose_colour_codes() {
-        assert_eq!(plain_line("\u{1b}[1m\u{1b}[32m   Compiling\u{1b}[0m leonida\r\n"), "   Compiling leonida");
+        assert_eq!(plain_line("\u{1b}[1m\u{1b}[32m   Compiling\u{1b}[0m runtime_exe\r\n"), "   Compiling runtime_exe");
         assert_eq!(plain_line("50%\r100%\n"), "50%100%");
     }
 

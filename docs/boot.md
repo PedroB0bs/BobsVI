@@ -30,7 +30,7 @@ summary also reports the frame count, interval count, target interval, mean and 
 frame times, and `p50`/`p95`/`p99` origin-to-present latencies (and includes the numeric `frame_pacing` object in
 `--json` and `--counts-only`).
 
-The same report counts shader translation lookup failures by stage. For builds with `LEONIDA_STUB_PIPELINES`,
+The same report counts shader translation lookup failures by stage. For builds with `BOBSVI_STUB_PIPELINES`,
 the highest logged creation milestone gives a lower bound on stub pipelines created. The runtime can create a
 pipeline without ever drawing with it. If the presenter logged capture measurements, the report counts black and
 nonblack readbacks. On older builds, a positive mean establishes color, while three rounded zero means leave the
@@ -48,7 +48,7 @@ omitted, and JSON keeps the full count in `startup.kinds.xmem_physical_pages`.
 Windows (from the repository root):
 
 ```powershell
-$env:LEONIDA_D3D12 = 'vulkan'
+$env:BOBSVI_D3D12 = 'vulkan'
 $exe = "C:\path\to\game_scarlett_master.exe"
 $pkg = "C:\path\to\the\package"
 $trace = Join-Path $env:TEMP boot.jsonl
@@ -74,7 +74,7 @@ three with either, `$LASTEXITCODE` 37, and the session's preference unchanged.
 Linux under Wine (a cross build made with xwin, or the `runtime-windows` artifact; the backend must be Vulkan):
 
 ```sh
-export LEONIDA_D3D12=vulkan
+export BOBSVI_D3D12=vulkan
 wine runtime/build/windows/gta6rt.exe --run /path/to/game_scarlett_master.exe \
      --game-dir "Z:\\path\\to\\the\\package" \
      --trace "Z:\\tmp\\boot.jsonl" --trace-d3d12 2> /tmp/d3d12.log
@@ -86,45 +86,45 @@ python3 -I tools/boot_trace.py /tmp/boot.jsonl --d3d12 /tmp/d3d12.log
 `runtime\build\RelWithDebInfo\gta6rt.exe` instead.
 
 `--trace FILE` **refuses an existing file** (exit 2): it is created before the loader reads anything, so use a
-fresh name or delete the old one. `LEONIDA_D3D12=vulkan` selects the Vulkan-backed device, the only backend that
+fresh name or delete the old one. `BOBSVI_D3D12=vulkan` selects the Vulkan-backed device, the only backend that
 traces command lists, resources and pipelines; without it the layer uses the Windows D3D12 device, and the
 `[d3d12-trace]` lines are only what the Xbox-ABI proxy forwards (device creation, queue, fence and allocator
 calls), which `boot_trace.py` summarizes without complaint. A run on the Vulkan device prints
 `[rt] d3d12: Vulkan device: <name>`; check the log for it (a runtime built without the Vulkan headers stays on the Windows
-device and says so in one `[rt] d3d12_xs: LEONIDA_D3D12=vulkan is set, but ...` line). Keep the traces out of the repository: they can quote whatever the game prints.
+device and says so in one `[rt] d3d12_xs: BOBSVI_D3D12=vulkan is set, but ...` line). Keep the traces out of the repository: they can quote whatever the game prints.
 
 Useful switches:
 
-* `LEONIDA_UNIMPLEMENTED=log` (default) logs every unimplemented import once and returns 0; `fail` returns
+* `BOBSVI_UNIMPLEMENTED=log` (default) logs every unimplemented import once and returns 0; `fail` returns
   `E_NOTIMPL` for the `HRESULT` imports; `stop` ends the process with exit code 3 on the first such call, after
   printing the caller's `module+RVA` and the argument registers (with a debugger attached it breaks instead). Start
   with `log`, then use `stop` to pin the first blocker and `fail` to see how the game's own failure path reacts.
   This switch covers imports only; it does not affect the D3D12 outcomes.
-* `LEONIDA_SKIP_CPU_CHECK=1` skips the AVX preflight of `--init` and `--run`, which otherwise exits 4 with one line
+* `BOBSVI_SKIP_CPU_CHECK=1` skips the AVX preflight of `--init` and `--run`, which otherwise exits 4 with one line
   naming the missing feature on a host without AVX (a QEMU `qemu64` guest; under Rosetta, set
   `ROSETTA_ADVERTISE_AVX=1` instead). The game itself still needs AVX, so this is for the #UD emulation work (see
   [cpu_features.md](cpu_features.md#hosts-without-avx) for what works on a host without AVX).
-* `LEONIDA_SKIP_INT3=1` (with `--trace`) steps over each int3 in guest code and logs it once per address as an
+* `BOBSVI_SKIP_INT3=1` (with `--trace`) steps over each int3 in guest code and logs it once per address as an
   `int3_skipped` event, so a boot can be followed past soft asserts (an int3 followed by code that carries on). It is
   read when the trace opens.
   Diagnostic only: a correct run reaches none, so each skipped address is a finding, not a fix. A failed guest file
   open is always traced as `file_open_failed` (path, error, caller) when `--trace` is on.
-* `LEONIDA_SKIP_ASSERTS=N` steps over up to N int3 in guest code, with or without `--trace`, and prints each one
-  as `[rt] LEONIDA_SKIP_ASSERTS: int3 at <module>+0x... stepped over (k of N)`; the next one after N ends the run as
+* `BOBSVI_SKIP_ASSERTS=N` steps over up to N int3 in guest code, with or without `--trace`, and prints each one
+  as `[rt] BOBSVI_SKIP_ASSERTS: int3 at <module>+0x... stepped over (k of N)`; the next one after N ends the run as
   before. An int3 in a host module is never stepped over. The same caveat: each skipped address is a finding
   ([runtime/README.md](../runtime/README.md), "Guest asserts").
-* `LEONIDA_STUB_PIPELINES=1` creates a pipeline whose translated shader is missing (no shader library, or no entry
+* `BOBSVI_STUB_PIPELINES=1` creates a pipeline whose translated shader is missing (no shader library, or no entry
   for its program) as a stub instead of failing `CreateGraphicsPipelineState` / `CreateComputePipelineState`.
   A graphics pipeline with a vertex stage (MVP-GPU-04) is a real Vulkan pipeline built from the built-in stages in
   `runtime/src/stub_pipeline.h` and registered like any other, so its draws run through replay (render targets,
   layouts, push constants) and the validation layer. Its vertex stage puts every vertex outside the clip volume, so
-  the draw changes no pixel. `LEONIDA_STUB_PIPELINES=color` makes every three vertices a triangle over the viewport
+  the draw changes no pixel. `BOBSVI_STUB_PIPELINES=color` makes every three vertices a triangle over the viewport
   and writes magenta (1 to an integer target) to each render target, so the passes that are stubbed show on screen.
   The cover needs a triangle topology (a point or line draw marks only its points or lines) and stays inside the
   scissor rectangle; the title's culling, wireframe fill, sample mask, depth and stencil tests, blending and logic op
   are off for it, and its write mask is kept. A compute or mesh stub is never registered: `SetPipelineState` binds no
   executable pipeline and its dispatches and mesh draws are not recorded (D3D-482). A mesh draw with another device's
-  stub, and a draw with another implementation's PSO, are still recording errors. Diagnostic only, like `LEONIDA_SKIP_INT3`: it follows a boot past every pipeline the title
+  stub, and a draw with another implementation's PSO, are still recording errors. Diagnostic only, like `BOBSVI_SKIP_INT3`: it follows a boot past every pipeline the title
   creates without translating or running a game shader. Each stub is logged with a power-of-two count.
   `d3d12_stub_pipelines_test` and `d3d12_stub_draw_test` cover it.
 * During `--run` on Vulkan, the runtime paints the package shell splash when the title shows its window. The first
@@ -132,19 +132,19 @@ Useful switches:
   non-black output replaces it. The runtime reads `ShellVisuals/SplashScreenImage` from
   `MicrosoftGame.Config` or `SplashScreen/Image` from `appxmanifest.xml`, preserves the image's aspect ratio and
   uses the same swapchain for PresentX. A surface without readback hands off at the first title present.
-  Set `LEONIDA_PACKAGE_SPLASH=0` to disable the splash.
-* `LEONIDA_VK_VALIDATION=1` enables the Khronos validation layer with the Vulkan backend (startup overhead; it is a
+  Set `BOBSVI_PACKAGE_SPLASH=0` to disable the splash.
+* `BOBSVI_VK_VALIDATION=1` enables the Khronos validation layer with the Vulkan backend (startup overhead; it is a
   diagnostic).
-* `LEONIDA_DEVICE_FAULT=1` enables Vulkan device-loss diagnostics and checkpoints where available. The first
+* `BOBSVI_DEVICE_FAULT=1` enables Vulkan device-loss diagnostics and checkpoints where available. The first
   observed loss prints a `[rt] device-fault:` report to stderr.
-* `LEONIDA_IO_TRACE=<file>` writes one line for every read the title asks for (`runtime/shims/io_trace.h`):
+* `BOBSVI_IO_TRACE=<file>` writes one line for every read the title asks for (`runtime/shims/io_trace.h`):
   - `ds`: a DirectStorage request, with its file, file offset, source and destination sizes, zlib and BCPack, and the
     request's name;
   - `rf`: a ReadFile, ReadFileEx or ReadFileScatter on a disk file, with its path, offset and size.
 
   Each line starts with the local time, as the `mem-probe` lines do. Each line is flushed at once and the file can be
   read while the game runs, so the last reads before a crash or a device loss name what the title was loading.
-* `LEONIDA_TITLE_HUD=1` shows live counters in the title bar of the window the title presents in
+* `BOBSVI_TITLE_HUD=1` shows live counters in the title bar of the window the title presents in
   (`runtime/shims/title_hud.h`). It updates twice a second with:
   - the frame rate and the average and worst frame time from PresentX, or, when no frame came in that half
     second, how long since the last one (a hang reads "0 fps, no frame for 12.5 s");
@@ -155,25 +155,25 @@ Useful switches:
     `QueryVideoMemoryInfo`, which reads 0 under Wine; with neither the field reads `VRAM n/a`, not a false 0.
     Both memory figures and their text come from `runtime/src/memory_figures.h`, which the dev overlay shows too;
   - the graphics and compute pipelines created, and the seconds spent in `vkCreate*Pipelines` in the last half
-    second. A pipeline compiled in the frame shows up there as a hitch. This needs `LEONIDA_MEM_PROBE`; without it
+    second. A pipeline compiled in the frame shows up there as a hitch. This needs `BOBSVI_MEM_PROBE`; without it
     the field reads `PSO -`.
   - the time since the first present.
 
   A thread of its own sets the text with `SendMessageTimeout`, so a busy window thread never holds a present.
-* `LEONIDA_DEV_OVERLAY=1` (Windows) shows what the runtime is doing in a small click-through window over the top left
+* `BOBSVI_DEV_OVERLAY=1` (Windows) shows what the runtime is doing in a small click-through window over the top left
   corner of the title's window, while that window is in front (`runtime/src/dev_overlay.h`): frames and submissions a
   second, where a submission's CPU time goes, the phase that is running now and for how long, pipeline builds in
   flight, indirect draws emitted and skipped, cores, free RAM, and the same private memory and GPU memory figures as
-  `LEONIDA_TITLE_HUD` (`VRAM n/a` without `VK_EXT_memory_budget`). The device publishes its GPU memory figure, and
+  `BOBSVI_TITLE_HUD` (`VRAM n/a` without `VK_EXT_memory_budget`). The device publishes its GPU memory figure, and
   the overlay and the HUD read it at most once per half second. The rates cover the last two seconds. It has its own
-  thread, so it also counts while the title presents nothing, and it is in no capture. `LEONIDA_TITLE_HUD` shows frame
+  thread, so it also counts while the title presents nothing, and it is in no capture. `BOBSVI_TITLE_HUD` shows frame
   times and compile times in the title bar instead; both can be on.
 * `DISABLE_RTSS_LAYER=1` and `DISABLE_VULKAN_OBS_CAPTURE=1` when MSI Afterburner or OBS is installed; their
   implicit layers add swapchain usage that shows up as validation errors ([testing.md](testing.md), "Known
   problems").
 * `--overlay DIR` sends the guest's writes to DIR instead of the default `<game-dir>\overlay` (useful when the
-  package drive is read-only); the package itself is never written. Set `LEONIDA_WRITE_DIR` to override that folder
-  for one run (it wins over `--overlay`). For a fresh first-run profile, also set `LEONIDA_SAVE_DIR` to a separate
+  package drive is read-only); the package itself is never written. Set `BOBSVI_WRITE_DIR` to override that folder
+  for one run (it wins over `--overlay`). For a fresh first-run profile, also set `BOBSVI_SAVE_DIR` to a separate
   empty directory for the local game-save provider. The title's `T:` drive (its temporary drive,
   where it writes its crash dump `T:\<guid>.dmp` and crash log) is a folder of each process's own inside the overlay,
   `<overlay>\.gta6rt-temp\<YYYYMMDD-HHMMSS-mmm>-pid<id>` (the process's start time in UTC and its id).
@@ -203,8 +203,8 @@ cp "$GE/vkd3d-proton/x86_64-windows/d3d12.dll" \
    "$GE/vkd3d-proton/x86_64-windows/d3d12core.dll" \
    "$GE/dxvk/x86_64-windows/dxgi.dll" "$WINEPREFIX/drive_c/windows/system32/"
 export WINEDLLOVERRIDES="d3d12,d3d12core,dxgi=n,b"
-export LEONIDA_D3D12=vulkan
-export LEONIDA_SHADERS='Z:\path\to\shaders\spirv'
+export BOBSVI_D3D12=vulkan
+export BOBSVI_SHADERS='Z:\path\to\shaders\spirv'
 wine ./gta6rt.exe --run 'Z:\path\to\game_scarlett_master.exe' --game-dir 'Z:\path\to\the\package' \
      --trace /tmp/boot.jsonl --trace-d3d12
 ```
@@ -221,7 +221,7 @@ Read the startup trace first; the first event that is not the expected one is th
 1. **`map`** — is the executable at its preferred base (`relocated: false`), and are the expected package DLLs
    mapped? A missing module is an import-table or search-path problem.
 2. **`unimplemented_call`** — the first `dll!name` and its `caller` (module+RVA). Add a shim, a host binding or a
-   deliberate failure in `runtime/shims/registry.cpp`; rerun with `LEONIDA_UNIMPLEMENTED=stop` to halt at the first
+   deliberate failure in `runtime/shims/registry.cpp`; rerun with `BOBSVI_UNIMPLEMENTED=stop` to halt at the first
    remaining blocker.
 3. **`tls_callback` / `dllmain`** — a failed DllMain, or a TLS callback that faults, usually points at the CRT or
    TLS index. The summary shows the address and phase of the last observed TLS callback
@@ -233,7 +233,7 @@ Read the startup trace first; the first event that is not the expected one is th
    so that they reach the image's own block, and every other mapped module with a TLS directory has an index of
    its own ([`runtime/README.md`](../runtime/README.md), "PE loader"). The stderr log has one
    `[rt] loader: <image>: <N> index-0 TLS reads` line for the executable; `N` 0 on an image that faults there
-   means its reads have a shape the rewrite does not know. `LEONIDA_TLS_GA_PATCH=0` turns the rewrite off, to
+   means its reads have a shape the rewrite does not know. `BOBSVI_TLS_GA_PATCH=0` turns the rewrite off, to
    see the stop without it. `loader_tls` checks both ways with a synthetic `/GA` executable mapped beside a DLL
    that has TLS of its own, on the loading thread and on a new one, and `run_tiny_game_ga_tls` runs a `/GA`
    build of the stand-in game through `gta6rt --run`. Not confirmed here on the retail executable: that needs
@@ -276,8 +276,8 @@ is 0.
 | **A held console value** | `[rt] d3d12_xs: list values so far`: `released unmet` by reason, then `oldest held gate ...`; `[rt] submit frame` | `0 released unmet` in every reason while the oldest gate's age grows, and the `submit frame` lines stop: one console value wait stayed unmet for 101 minutes; of 209 gates, 192 were met and 0 released unmet. |
 | **Host memory** | `[rt] mem-probe breakdown t=` (what the runtime holds) and the cgroup's peak | the runtime's `allocated` is large and the cgroup peak is at its cap: 22.3 GB of 24 GB killed one run 21 minutes in, before a world frame, and 22.2 GB killed another after it had drawn one; a later run of the same scene peaked at 23.6 GB. |
 
-The `mem-probe` rows need `LEONIDA_MEM_PROBE=30` at the start; without it there is no `mem-probe` line. `submit frame`
-is every `LEONIDA_SUBMIT_FRAME_SECONDS` (default 10; `0` turns it off), and `LEONIDA_LIST_VALUES=0` drops the gate
+The `mem-probe` rows need `BOBSVI_MEM_PROBE=30` at the start; without it there is no `mem-probe` line. `submit frame`
+is every `BOBSVI_SUBMIT_FRAME_SECONDS` (default 10; `0` turns it off), and `BOBSVI_LIST_VALUES=0` drops the gate
 counters. The `[rt]` lines are the Vulkan layer's stderr, not a launcher log.
 
 Check the cgroup first when the process is gone without an `exit` event: a peak at `MemoryMax` plus the kernel's OOM
@@ -320,7 +320,7 @@ order. It maps each question to the event to look for; it does not answer them.
 * `map` lists the executable at its base, no `relocated`, and the package DLLs the imports need.
 * `dllmain` is all `1`; no `exception` before the entry point.
 * The D3D12 trace starts with the device, queue, allocator, list and fence, then the first resource/PSO/draw.
-* The first `unsupported` is a named method, not a crash; it is the next D3D12 call to fix. `LEONIDA_UNIMPLEMENTED`
+* The first `unsupported` is a named method, not a crash; it is the next D3D12 call to fix. `BOBSVI_UNIMPLEMENTED`
   does not affect these outcomes.
 * `exit` is the game's own code, not the loader's. A crash after the first frame is the next layer question.
 
@@ -351,8 +351,8 @@ python -I tools\boot_matrix.py report $matrix
   looked at. It then builds `runtime/` in the tree, in a build folder of the head's own
   (`runtime/build-boot-matrix-<head>`, so an earlier set's binary is never reused), or takes `--gta6rt`: such a run
   is recorded as built `prebuilt (unverified)`, since nothing shows which source the binary came from. It runs
-  `--run --trace --trace-d3d12` with `LEONIDA_D3D12=vulkan` and stops the process tree at `--timeout` (600 s). Each
-  run gets a fresh `LEONIDA_SAVE_DIR`, and a fresh overlay unless `--overlay` names one, so what an earlier run wrote
+  `--run --trace --trace-d3d12` with `BOBSVI_D3D12=vulkan` and stops the process tree at `--timeout` (600 s). Each
+  run gets a fresh `BOBSVI_SAVE_DIR`, and a fresh overlay unless `--overlay` names one, so what an earlier run wrote
   cannot change it. The traces stay in `<matrix>/<set>/runN/`; `result.json` has the stop, the D3D12 call count, the
   last call and the run's options (`--env` names, timeout, overlay, configuration).
 * The `Shaders` column compares the library's `translation_sources.sha256` (written by `make_game.py`) with the
@@ -361,7 +361,7 @@ python -I tools\boot_matrix.py report $matrix
 * `report` prints the Markdown table (or `--json`), with the newest run of each set's current head. Both pass on
   only a fixed list of fields, each checked for the form it should have: the base and the heads as commits, set
   names, each PR's number, status and why it was skipped, the build and shader state, the stop's kind, exit or
-  exception code, module+RVA and access kind, the counts, the run's options (`LEONIDA_*` names, others counted) and
+  exception code, module+RVA and access kind, the counts, the run's options (`BOBSVI_*` names, others counted) and
   the last D3D12 call as number, label and outcome. A label of the shape the runtime writes
   (`ID3D12Device::CreateFence`, `Xbox CreatePlacedResourceX (device slot 133)`) is shown whole, one with free text
   after its name is cut to the name, anything else is `(other)`; an outcome, exception code or access kind of

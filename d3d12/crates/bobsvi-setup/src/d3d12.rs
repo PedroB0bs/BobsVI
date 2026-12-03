@@ -1,6 +1,6 @@
 //! `bobsvi get-d3d12`: d3d12\scripts\get-d3d12.ps1 in Rust. Fetches Microsoft's newer Direct3D 12 runtime (the
 //! D3D12 Agility SDK's D3D12Core.dll, from Microsoft's NuGet package Microsoft.Direct3D.D3D12, about 22 MB) into
-//! a D3D12 folder: by default d3d12\target\diag\D3D12, beside the leonida.exe that play-nvidia.ps1 runs.
+//! a D3D12 folder: by default d3d12\target\diag\D3D12, beside the bobsvi-runtime.exe that play-nvidia.ps1 runs.
 //! Windows 10's own Direct3D 12 stops at shader model 6.5 and refuses every pipeline the layer translates.
 //! The package and the DLL are checked against the SHA-256 of the copies tested, and the DLL against
 //! Microsoft's signature; a file that fails either is not kept. It is Microsoft's, under Microsoft's licence
@@ -74,7 +74,7 @@ impl Plan {
     }
 }
 
-/// The D3D12 folder beside the leonida.exe of the diag build.
+/// The D3D12 folder beside the bobsvi-runtime.exe of the diag build.
 pub(crate) fn default_dir(d3d12: &Path) -> PathBuf {
     d3d12.join("target").join("diag").join("D3D12")
 }

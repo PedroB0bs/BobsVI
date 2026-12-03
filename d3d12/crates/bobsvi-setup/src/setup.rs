@@ -10,7 +10,7 @@
 //! `--check-only` reports and installs nothing; `--yes` installs every missing piece unasked. Without a console
 //! to answer in (the launcher's log box, a pipe) nothing is asked and nothing installed. Of the game, only the
 //! sizes of the files game\xbox-1.0.2.1.json lists are read. Messages are in Portuguese when Windows is, else
-//! in English; LEONIDA_LANG=en (or pt) picks one. The exit code is the number of pieces still missing.
+//! in English; BOBSVI_LANG=en (or pt) picks one. The exit code is the number of pieces still missing.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -73,7 +73,7 @@ pub(crate) fn run(args: &[String]) -> i32 {
             return 1;
         }
     };
-    let pt = match std::env::var("LEONIDA_LANG").ok().filter(|l| !l.is_empty()) {
+    let pt = match std::env::var("BOBSVI_LANG").ok().filter(|l| !l.is_empty()) {
         Some(lang) => lang.to_ascii_lowercase().starts_with("pt"),
         None => system::ui_is_portuguese(),
     };
@@ -88,7 +88,8 @@ pub(crate) fn run(args: &[String]) -> i32 {
         interactive: console::interactive(),
         missing: Vec::new(),
         path: std::env::var_os("PATH").unwrap_or_default(),
-        leonida: runtime.join(r"target\diag\leonida.exe"),
+        runtime_exe: runtime.join(r"target\diag\bobsvi-runtime.exe"),
+        prebuilt: prebuilt(&repo, &runtime),
         dlss_lib: runtime.join(r"nvidia-sdk\DLSS\lib\Windows_x86_64\x64\nvsdk_ngx_d.lib"),
         agility: runtime.join(r"target\diag\D3D12\D3D12Core.dll"),
         repo,
@@ -113,9 +114,18 @@ struct Setup {
     path: OsString,
     repo: PathBuf,
     runtime: PathBuf,
-    leonida: PathBuf,
+    runtime_exe: PathBuf,
+    /// The play build a release download comes with ([`prebuilt`]): no build tools are needed then.
+    prebuilt: Option<PathBuf>,
     dlss_lib: PathBuf,
     agility: PathBuf,
+}
+
+/// The release download's runtime: `target\play\bobsvi-runtime.exe` where the checkout's root has `PREBUILT.txt`,
+/// which only the release workflow writes (.github/workflows/release.yml); a clone has none.
+fn prebuilt(repo: &Path, runtime: &Path) -> Option<PathBuf> {
+    let exe = runtime.join(r"target\play\bobsvi-runtime.exe");
+    (repo.join("PREBUILT.txt").is_file() && exe.is_file()).then_some(exe)
 }
 
 impl Setup {
@@ -219,8 +229,8 @@ impl Setup {
         let has_winget = self.which("winget").is_some();
         console::line(
             &self.t(
-                "Leonida: checking this PC for the Direct3D 12 runtime",
-                "Leonida: conferindo este PC para o runtime Direct3D 12",
+                "BobsVI: checking this PC for the Direct3D 12 runtime",
+                "BobsVI: conferindo este PC para o runtime Direct3D 12",
             ),
             None,
         );
@@ -235,7 +245,17 @@ impl Setup {
         }
         let windows10 = self.this_pc();
         let (nvidia_rtx, fsr_candidate) = self.graphics_card();
-        self.build_tools(has_winget);
+        if self.prebuilt.is_some() {
+            self.section(&self.t("To build the runtime", "Para compilar o runtime"));
+            let what = self.t("Visual Studio C++ build tools and Rust", "Ferramentas C++ do Visual Studio e Rust");
+            let note = self.t(
+                "Not needed: this download comes built (PREBUILT.txt). Only to build it yourself, with DLSS for example.",
+                "Nao precisa: este download ja vem compilado (PREBUILT.txt). So para compilar voce mesmo, com DLSS por exemplo.",
+            );
+            self.report(State::Info, &what, &note);
+        } else {
+            self.build_tools(has_winget);
+        }
         self.runtime_files(nvidia_rtx, fsr_candidate, windows10);
         self.your_copy();
         self.summary()
@@ -710,7 +730,17 @@ impl Setup {
     fn runtime_files(&mut self, nvidia_rtx: bool, fsr_candidate: bool, windows10: bool) {
         self.section(&self.t("Runtime files", "Arquivos do runtime"));
         let dlss_name = self.t("NVIDIA's DLSS files", "Arquivos do DLSS da NVIDIA");
-        if nvidia_rtx && !self.no_dlss {
+        if nvidia_rtx && self.prebuilt.is_some() {
+            // NVIDIA's DLSS SDK is linked into the runtime, and a GPL program cannot be handed out with it inside: the
+            // download is built without it, and its files alone would do nothing.
+            let note = self.t(
+                "Not in this download (NVIDIA's SDK cannot ship inside a GPL program). For DLSS: install Rust and \
+                 Visual Studio's C++ tools, then BobsVI.bat get-dlss and BobsVI.bat build --profile play.",
+                "Nao vem neste download (o SDK da NVIDIA nao pode ir dentro de um programa GPL). Para ter DLSS: instale \
+                 o Rust e as ferramentas C++ do Visual Studio, depois BobsVI.bat get-dlss e BobsVI.bat build --profile play.",
+            );
+            self.report(State::Info, &dlss_name, &note);
+        } else if nvidia_rtx && !self.no_dlss {
             if self.dlss_lib.exists() {
                 let sdk = self.runtime.join(r"nvidia-sdk\DLSS");
                 self.report(State::Ok, &dlss_name, &sdk.display().to_string());
@@ -767,23 +797,34 @@ impl Setup {
             }
         }
 
+        if let Some(play) = self.prebuilt.clone() {
+            let what = self.t("The runtime (bobsvi-runtime.exe), as downloaded", "O runtime (bobsvi-runtime.exe), como veio no download");
+            self.report(State::Ok, &what, &play.display().to_string());
+        } else {
+            self.runtime_build_step();
+        }
+        self.agility_step(windows10);
+    }
+
+    /// The runtime's diag build: there, made again with DLSS where its SDK came after, or made now.
+    fn runtime_build_step(&mut self) {
         let can_build = tools::find_vc_tools().is_some()
             && tools::find_windows_sdk().is_some()
             && self.find_cargo();
         let built_with = self.runtime.join(r"target\diag\built-with.txt");
-        let stale_dlss = self.leonida.exists()
+        let stale_dlss = self.runtime_exe.exists()
             && self.dlss_lib.exists()
             && !self.no_dlss
             && built_with.exists()
             && !std::fs::read(&built_with)
                 .is_ok_and(|b| contains_ci(&String::from_utf8_lossy(&b), "dlss"));
-        let runtime_name = self.t("The runtime (leonida.exe)", "O runtime (leonida.exe)");
-        let leonida = self.leonida.display().to_string();
-        if self.leonida.exists() && !stale_dlss {
-            self.report(State::Ok, &runtime_name, &leonida);
+        let runtime_name = self.t("The runtime (bobsvi-runtime.exe)", "O runtime (bobsvi-runtime.exe)");
+        let runtime_exe = self.runtime_exe.display().to_string();
+        if self.runtime_exe.exists() && !stale_dlss {
+            self.report(State::Ok, &runtime_name, &runtime_exe);
         } else if stale_dlss && !can_build {
             // play-nvidia.ps1 runs the build that is here as it is: only DLSS waits for the tools.
-            let what = self.t("The runtime (leonida.exe), built without DLSS", "O runtime (leonida.exe), compilado sem DLSS");
+            let what = self.t("The runtime (bobsvi-runtime.exe), built without DLSS", "O runtime (bobsvi-runtime.exe), compilado sem DLSS");
             let note = self.t(
                 "It runs as it is; building it again with DLSS needs the C++ build tools and Rust above.",
                 "Ele roda assim; compilar de novo com DLSS precisa das ferramentas C++ e do Rust acima.",
@@ -807,8 +848,8 @@ impl Setup {
             )
         }) {
             let code = runtime_build::build(&self.runtime, self.no_dlss, &self.path);
-            if code == 0 && self.leonida.exists() {
-                self.report(State::Ok, &runtime_name, &leonida);
+            if code == 0 && self.runtime_exe.exists() {
+                self.report(State::Ok, &runtime_name, &runtime_exe);
             } else {
                 let note = self.t("The build failed: the error is above.", "O build falhou: o erro esta acima.");
                 self.report(State::Missing, &runtime_name, &note);
@@ -817,7 +858,10 @@ impl Setup {
             let note = self.t("Not built yet: PLAY builds it the first time.", "Ainda nao compilado: o PLAY compila na primeira vez.");
             self.report(State::Warn, &runtime_name, &note);
         }
+    }
 
+    /// Windows 10's newer Direct3D 12 (the Agility SDK), fetched where it is missing.
+    fn agility_step(&mut self, windows10: bool) {
         if windows10 {
             let name = self.t(
                 "Microsoft's newer Direct3D 12 (Windows 10 needs it)",
@@ -854,7 +898,7 @@ impl Setup {
         self.section(&self.t("Your copy of the game", "Sua copia do jogo"));
         if self.game.is_empty() {
             let settings = PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default())
-                .join(r"Leonida\launcher.json");
+                .join(r"BobsVI\launcher.json");
             if let Ok(bytes) = std::fs::read(&settings) {
                 self.game = game_dir_setting(&String::from_utf8_lossy(&bytes));
             }
@@ -1164,6 +1208,22 @@ impl Manifest {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_release_download_counts_as_built() {
+        let dir = tempfile::tempdir().unwrap();
+        let (repo, runtime) = (dir.path(), dir.path().join("d3d12"));
+        let exe = runtime.join(r"target\play\bobsvi-runtime.exe");
+        std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        // A clone that built the play runtime itself: no PREBUILT.txt.
+        std::fs::write(&exe, b"").unwrap();
+        assert_eq!(prebuilt(repo, &runtime), None);
+        std::fs::write(repo.join("PREBUILT.txt"), b"v0\r\n").unwrap();
+        assert_eq!(prebuilt(repo, &runtime), Some(exe.clone()));
+        // The note without the program it speaks of.
+        std::fs::remove_file(&exe).unwrap();
+        assert_eq!(prebuilt(repo, &runtime), None);
+    }
 
     #[test]
     fn the_real_manifest() {

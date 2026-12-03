@@ -16,7 +16,7 @@ signatures and struct layouts. Never commit GDK files, and never use the console
 - That is what these already implement, and they are the models to follow:
   - `runtime/shims/xgameruntime.cpp`, `xgameruntime_user.cpp`, `xgameruntime_store.cpp`,
     `xgameruntime_gamesave.cpp`, `xgameruntime_offline.cpp`
-  - `d3d12/crates/leonida-hle/src/modules/xgameruntime.rs`
+  - `d3d12/crates/bobsvi-hle/src/modules/xgameruntime.rs`
   - `runtime/shims/gameinput*` (see [gameinput.md](gameinput.md))
 
 ## What it does not give

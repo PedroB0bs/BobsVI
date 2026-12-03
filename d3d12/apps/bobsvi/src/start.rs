@@ -116,7 +116,7 @@ fn modified(path: &Path) -> Option<SystemTime> {
     path.metadata().and_then(|m| m.modified()).ok()
 }
 
-/// The values of `^\s*<key>\s*=\s*['"]([^'"]+)['"]` in leonida.toml (a backslash written twice is one).
+/// The values of `^\s*<key>\s*=\s*['"]([^'"]+)['"]` in bobsvi.toml (a backslash written twice is one).
 fn toml_path(text: &str, key: &str) -> Option<String> {
     for line in text_lines(text) {
         let line = line.trim_start();
@@ -134,7 +134,7 @@ fn toml_path(text: &str, key: &str) -> Option<String> {
     None
 }
 
-/// Whether leonida.toml names a cache folder (`^\s*cache_dir\s*=`).
+/// Whether bobsvi.toml names a cache folder (`^\s*cache_dir\s*=`).
 fn toml_has_cache_dir(text: &str) -> bool {
     text_lines(text).iter().any(|line| {
         let line = line.trim_start();
@@ -142,26 +142,31 @@ fn toml_has_cache_dir(text: &str) -> bool {
     })
 }
 
-/// The start's environment, set on this process as the script set it on its window: other LEONIDA_* left over in
+/// The start's environment, set on this process as the script set it on its window: other BOBSVI_* left over in
 /// it go (where the files are stays), then the folders and the settings. The button-prompt hook runs in this process
 /// and the game and the precompile inherit it, so all of them see what the script's tool and game saw.
 fn apply_env(plan: &Plan, root: &Path) {
-    const KEPT: [&str; 4] = ["LEONIDA_CONFIG", "LEONIDA_GAME_DIR", "LEONIDA_CACHE_DIR", "LEONIDA_DATA_DIR"];
+    const KEPT: [&str; 4] = ["CONFIG", "GAME_DIR", "CACHE_DIR", "DATA_DIR"];
+    // BOBSVI_* and the same names under the project's older name, which the runtime reads as BOBSVI_* (names.rs).
+    const PREFIXES: [&str; 2] = ["BOBSVI_", concat!("LEON", "IDA_")];
     let stale: Vec<OsString> = std::env::vars_os()
         .map(|(name, _)| name)
         .filter(|name| {
             let text = name.to_string_lossy();
-            text.get(..8).is_some_and(|p| p.eq_ignore_ascii_case("LEONIDA_")) && !KEPT.iter().any(|k| ieq(k, &text))
+            PREFIXES.iter().any(|p| {
+                text.get(..p.len()).is_some_and(|head| head.eq_ignore_ascii_case(p))
+                    && !KEPT.iter().any(|k| ieq(k, &text[p.len()..]))
+            })
         })
         .collect();
     let mut set: Vec<(String, String)> = plan.extra_env.clone();
     set.extend(plan.settings.iter().map(|(k, v)| (k.to_owned(), v.to_owned())));
     // A shader cache of its own: one an earlier version of this fork filled does not fit this renderer's pipelines.
-    let toml = std::fs::read_to_string(root.join("leonida.toml")).ok();
-    let cache_set = set.iter().any(|(k, v)| ieq(k, "LEONIDA_CACHE_DIR") && !v.is_empty())
-        || std::env::var_os("LEONIDA_CACHE_DIR").is_some_and(|v| !v.is_empty());
+    let toml = std::fs::read_to_string(root.join("bobsvi.toml")).ok();
+    let cache_set = set.iter().any(|(k, v)| ieq(k, "BOBSVI_CACHE_DIR") && !v.is_empty())
+        || std::env::var_os("BOBSVI_CACHE_DIR").is_some_and(|v| !v.is_empty());
     if !cache_set && !toml.as_deref().is_some_and(toml_has_cache_dir) {
-        set.push(("LEONIDA_CACHE_DIR".into(), launcher::local_data_dir().join(r"Leonida\cache-nvidia-2").display().to_string()));
+        set.push(("BOBSVI_CACHE_DIR".into(), launcher::local_data_dir().join(r"BobsVI\cache-nvidia-2").display().to_string()));
     }
     // SAFETY: `bobsvi play` runs on this one thread up to here (the hook's thread is started after this), so nothing
     // reads or writes the environment while it changes.
@@ -264,20 +269,20 @@ fn rewrite_title_settings(data_dir: &Path, change: &dyn Fn(&str) -> String, said
     }
 }
 
-/// Runs one of the precompile's commands, quiet (LEONIDA_LOG=error), printing the lines of its own output `keep`
+/// Runs one of the precompile's commands, quiet (BOBSVI_LOG=error), printing the lines of its own output `keep`
 /// takes, indented.
-fn precompile_step(leonida: &Path, args: &[String], root: &Path, keep: &dyn Fn(&str) -> bool) {
-    let child = Command::new(leonida)
+fn precompile_step(runtime_exe: &Path, args: &[String], root: &Path, keep: &dyn Fn(&str) -> bool) {
+    let child = Command::new(runtime_exe)
         .args(args)
         .current_dir(root)
-        .env("LEONIDA_LOG", "error")
+        .env("BOBSVI_LOG", "error")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .spawn();
     let mut child = match child {
         Ok(child) => child,
         Err(e) => {
-            println!("  could not start {}: {e}", leonida.display());
+            println!("  could not start {}: {e}", runtime_exe.display());
             return;
         }
     };
@@ -311,21 +316,21 @@ fn driver_cache_files(dir: &Path) -> Vec<(String, u64, Option<SystemTime>)> {
 fn execute(plan: &Plan, repo: &Repo) -> i32 {
     let root = &repo.d3d12;
     let local = launcher::local_data_dir();
-    let mut leonida = plan.leonida.clone();
+    let mut runtime_exe = plan.runtime_exe.clone();
     if plan.smooth {
         // A copy under the name the NVIDIA App's Smooth Motion profile is set for, refreshed when the build changes.
-        let sm = leonida.with_file_name("leonida_sm.exe");
-        if (!sm.exists() || modified(&sm) < modified(&leonida)) && std::fs::copy(&leonida, &sm).is_err() {
+        let sm = runtime_exe.with_file_name("bobsvi_sm.exe");
+        if (!sm.exists() || modified(&sm) < modified(&runtime_exe)) && std::fs::copy(&runtime_exe, &sm).is_err() {
             // Still held by a game that has not quite gone: Windows lets it be renamed out of the way.
-            let _ = std::fs::rename(&sm, sm.with_file_name(format!("leonida_sm.exe.old-{}", sys::clock())));
-            if let Err(e) = std::fs::copy(&leonida, &sm) {
-                println!("Could not copy {} to {}: {e}", leonida.display(), sm.display());
+            let _ = std::fs::rename(&sm, sm.with_file_name(format!("bobsvi_sm.exe.old-{}", sys::clock())));
+            if let Err(e) = std::fs::copy(&runtime_exe, &sm) {
+                println!("Could not copy {} to {}: {e}", runtime_exe.display(), sm.display());
                 return 1;
             }
         }
-        leonida = sm;
+        runtime_exe = sm;
     }
-    if let Some(dir) = leonida.parent()
+    if let Some(dir) = runtime_exe.parent()
         && let Ok(entries) = std::fs::read_dir(dir)
     {
         for entry in entries.flatten() {
@@ -359,13 +364,13 @@ fn execute(plan: &Plan, repo: &Repo) -> i32 {
     // The title's own settings file (storage\settings\settings.xml in the data folder). With another output size than
     // the console's, it is told that size as its UI and fullscreen resolution: left at 0x0 it lays the UI out for
     // 3840x2160 and the weapon wheel and menus come out half again too big in a 2560x1440 picture (2026-11-27).
-    // The data folder: the variable, else `data_dir` of leonida.toml beside the layer.
-    let toml = std::fs::read_to_string(root.join("leonida.toml")).ok();
-    let data_dir = std::env::var("LEONIDA_DATA_DIR")
+    // The data folder: the variable, else `data_dir` of bobsvi.toml beside the layer.
+    let toml = std::fs::read_to_string(root.join("bobsvi.toml")).ok();
+    let data_dir = std::env::var("BOBSVI_DATA_DIR")
         .ok()
         .filter(|d| !d.is_empty())
         .or_else(|| toml.as_deref().and_then(|t| toml_path(t, "data_dir")));
-    let output = plan.settings.text("LEONIDA_OUTPUT").to_lowercase();
+    let output = plan.settings.text("BOBSVI_OUTPUT").to_lowercase();
     if let (Some(dir), Some((w, h))) = (&data_dir, output.split_once('x'))
         && !w.is_empty()
         && !h.is_empty()
@@ -387,9 +392,9 @@ fn execute(plan: &Plan, repo: &Repo) -> i32 {
             },
         );
     }
-    // --more LEONIDA_TITLE_GRAPHICS=performance writes the lighter set aki-runtime uses (Apply-LowVramSettings.ps1)
+    // --more BOBSVI_TITLE_GRAPHICS=performance writes the lighter set aki-runtime uses (Apply-LowVramSettings.ps1)
     // into the title's settings: off by default, on the Series X profile it changed nothing that could be measured.
-    let graphics = plan.settings.get("LEONIDA_TITLE_GRAPHICS").filter(|v| !v.is_empty()).unwrap_or("keep");
+    let graphics = plan.settings.get("BOBSVI_TITLE_GRAPHICS").filter(|v| !v.is_empty()).unwrap_or("keep");
     if ieq(graphics, "performance")
         && let Some(dir) = &data_dir
     {
@@ -422,7 +427,7 @@ fn execute(plan: &Plan, repo: &Repo) -> i32 {
         let archive = exe_dir.join("shaders.rpf");
         let from = if archive.exists() { archive } else { exe_dir.clone() };
         println!("Precompiling shaders (minutes the first time, seconds after; --no-precompile skips it) ...");
-        precompile_step(&leonida, &["shaders".into(), from.display().to_string()], root, &|l| {
+        precompile_step(&runtime_exe, &["shaders".into(), from.display().to_string()], root, &|l| {
             contains_ci(l, "shaders in the cache") || contains_ci(l, "do not translate")
         });
         println!("Precompiling the pipelines earlier runs drew with ...");
@@ -435,7 +440,7 @@ fn execute(plan: &Plan, repo: &Repo) -> i32 {
         // The pipelines made before are not made again (warm-done.txt), so a driver cache emptied since left them all
         // to be compiled in the game. The files the last precompile wrote are noted with their sizes; if one of them
         // is gone, or smaller than it was, every pipeline is made again.
-        let cache_root = std::env::var("LEONIDA_CACHE_DIR")
+        let cache_root = std::env::var("BOBSVI_CACHE_DIR")
             .ok()
             .filter(|d| !d.is_empty())
             .or_else(|| toml.as_deref().and_then(|t| toml_path(t, "cache_dir")));
@@ -467,7 +472,7 @@ fn execute(plan: &Plan, repo: &Repo) -> i32 {
                 warm.push("--again".into());
             }
         }
-        precompile_step(&leonida, &warm, root, &|l| {
+        precompile_step(&runtime_exe, &warm, root, &|l| {
             let digits = l.bytes().take_while(u8::is_ascii_digit).count();
             contains_ci(l, "pipelines known")
                 || (digits > 0 && l[digits..].starts_with(" of "))
@@ -513,17 +518,17 @@ fn execute(plan: &Plan, repo: &Repo) -> i32 {
     }
 
     let stamp = sys::stamp();
-    let mut game = Command::new(&leonida);
+    let mut game = Command::new(&runtime_exe);
     game.args(["run".as_ref(), plan.exe.as_os_str(), "--execute".as_ref(), "--console".as_ref(), plan.console.as_ref()]);
-    // leonida.toml is looked for here.
+    // bobsvi.toml is looked for here.
     game.current_dir(root);
     if plan.capture {
-        let dir = local.join(r"Leonida\captures").join(&stamp);
+        let dir = local.join(r"BobsVI\captures").join(&stamp);
         if let Err(e) = std::fs::create_dir_all(&dir) {
             println!("Could not make {}: {e}", dir.display());
         }
         println!("F9 saves a frame to {}", dir.display());
-        game.env("LEONIDA_CAPTURE", &dir).env("LEONIDA_DUMP_TARGETS", "1");
+        game.env("BOBSVI_CAPTURE", &dir).env("BOBSVI_DUMP_TARGETS", "1");
     }
     if plan.log {
         let logs = launcher::logs_dir();
@@ -559,7 +564,7 @@ fn execute(plan: &Plan, repo: &Repo) -> i32 {
     match game.status() {
         Ok(status) => status.code().unwrap_or(1),
         Err(e) => {
-            println!("Could not start {}: {e}", leonida.display());
+            println!("Could not start {}: {e}", runtime_exe.display());
             1
         }
     }
@@ -582,9 +587,9 @@ mod tests {
     }
 
     #[test]
-    fn leonida_toml_paths() {
-        let toml = "# x\r\n  Data_Dir = \"D:\\\\Leonida\\\\data\"\r\ncache_dir='C:\\c'\r\n";
-        assert_eq!(toml_path(toml, "data_dir"), Some(r"D:\Leonida\data".into()));
+    fn bobsvi_toml_paths() {
+        let toml = "# x\r\n  Data_Dir = \"D:\\\\BobsVI\\\\data\"\r\ncache_dir='C:\\c'\r\n";
+        assert_eq!(toml_path(toml, "data_dir"), Some(r"D:\BobsVI\data".into()));
         assert_eq!(toml_path(toml, "cache_dir"), Some(r"C:\c".into()));
         assert!(toml_has_cache_dir(toml));
         assert!(!toml_has_cache_dir("cache_dirs = 1"));

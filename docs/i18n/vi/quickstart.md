@@ -1,4 +1,4 @@
-# Leonida — Hướng dẫn bắt đầu nhanh (`vi`)
+# BobsVI — Hướng dẫn bắt đầu nhanh (`vi`)
 
 > [!NOTE]
 > Tài liệu tiếng Anh ([`README.md`](../../../README.md), [`CONTRIBUTING.md`](../../../CONTRIBUTING.md) và
@@ -6,9 +6,9 @@
 > dẫn ổn định về cài đặt và biên dịch (đồng bộ với commit `507029d1`). Trạng thái dự án thay đổi hằng ngày
 > được ghi trong [`README.md`](../../../README.md).
 
-## Leonida là gì
+## BobsVI là gì
 
-Leonida là dự án biên dịch lại tĩnh (static recompilation) của Grand Theft Auto VI (bản Xbox Series) để chạy
+BobsVI là dự án biên dịch lại tĩnh (static recompilation) của Grand Theft Auto VI (bản Xbox Series) để chạy
 nguyên bản trên Windows. Nó được biên dịch **trên PC của bạn, từ bản sao trò chơi của chính bạn**. CPU của
 Xbox Series là x86-64 giống PC, nên mã của trò chơi được nạp và chạy trực tiếp, còn phần mềm hệ thống của máy
 console được cài đặt lại dưới dạng các shim. Các chương trình GPU RDNA2 biên dịch sẵn của console được dịch
@@ -101,7 +101,7 @@ chúng, ví dụ trong OneDrive), Games, thư mục nhà của bạn và ở đ�
 phiên bản từ kích thước của vài tệp, mà không đọc gì lớn. Nếu tìm thấy nhiều bản sao, nó hỏi bạn chọn bản
 nào; nếu không thấy bản nào, nó yêu cầu bạn dán đường dẫn thư mục. Trước khi bắt đầu, nó kiểm tra các yêu
 cầu tiên quyết và dung lượng trống, rồi liệt kê một lượt mọi thứ còn thiếu. Kết quả nằm trong
-`Documents\Leonida`. Một bản biên dịch bị dừng giữa chừng sẽ tiếp tục từ chỗ đã dừng.
+`Documents\BobsVI`. Một bản biên dịch bị dừng giữa chừng sẽ tiếp tục từ chỗ đã dừng.
 
 Thư mục trò chơi của bạn là thư mục chứa `MicrosoftGame.Config` và các tệp lưu trữ `.rpf`, ở dạng tệp
 thường.
@@ -123,7 +123,7 @@ python -I make_game.py --find                          # liệt kê các bản s
 python -I make_game.py --pick                          # mở cửa sổ để chọn thư mục trò chơi
 python -I make_game.py --check                         # kiểm tra bản sao của bạn, không biên dịch gì
 python -I make_game.py --check --full-check            # kiểm tra cả SHA-256 của mọi tệp (chậm)
-python -I make_game.py --game "D:\duong\dan\den\goi" --out "D:\Games\Leonida" --work "E:\leonida-work"
+python -I make_game.py --game "D:\duong\dan\den\goi" --out "D:\Games\BobsVI" --work "E:\bobsvi-work"
 python -I make_game.py --stages shaders,assets         # chỉ một số giai đoạn
 python -I make_game.py --game "D:\duong\dan\den\goi" --wav  # giải mã thêm Opus sang WAV PCM (rất lớn)
 python -I make_game.py --wave64-emulate off            # auto (mặc định), on hoặc off; xem bên dưới
@@ -172,7 +172,7 @@ tra nó biên dịch được, báo cáo những shader nó phải bỏ qua và 
   viên của `D3D12_VERSIONED_ROOT_SIGNATURE_DESC`: cập nhật Windows SDK lên `10.0.26100` trở lên, qua Visual
   Studio Installer hoặc bằng `winget install Microsoft.WindowsSDK.10.0.26100`, rồi xóa `runtime/build` và
   cấu hình lại.
-- **Hết chỗ trên `C:`**: truyền `--work "D:\leonida-work"` để đặt các tệp tạm trên một ổ đĩa khác.
+- **Hết chỗ trên `C:`**: truyền `--work "D:\bobsvi-work"` để đặt các tệp tạm trên một ổ đĩa khác.
 - **Windows từ chối chạy các chương trình kiểm thử vừa biên dịch** ("An Application Control policy has
   blocked this file"): đó là Smart App Control của Windows 11. Xem
   [`docs/testing.md`](../../testing.md#known-problems).

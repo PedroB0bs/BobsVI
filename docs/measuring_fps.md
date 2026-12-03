@@ -7,31 +7,31 @@ of switches in [d3d12/docs/switches.md](../d3d12/docs/switches.md).
 ## 1. Look first
 
 Search [findings.md](../d3d12/docs/findings.md) for the switch or the function you have in mind, on a fresh `main`.
-Many switches have been measured there, with the card, the scene, the method and the spread. `LEONIDA_COPYBACK_ELIDE`, for one,
+Many switches have been measured there, with the card, the scene, the method and the spread. `BOBSVI_COPYBACK_ELIDE`, for one,
 has an entry that says "not usable here".
 
 ## 2. Turn the switch inside one run
 
-`LEONIDA_AB=<seconds>,<switch>[,<switch>..]` turns switches on and off every so many seconds while the title runs, so
+`BOBSVI_AB=<seconds>,<switch>[,<switch>..]` turns switches on and off every so many seconds while the title runs, so
 both sides are measured in one scene, at one cache temperature, beside the same programs
-([`ab.rs`](../d3d12/crates/leonida-gpu/src/ab.rs)):
+([`ab.rs`](../d3d12/crates/bobsvi-gpu/src/ab.rs)):
 
 - It needs a build with `diagnostics` (the one `d3d12/scripts/build-nvidia.ps1` makes) and more than one second a phase.
 - Up to eight switches; switch number *n* is on in the phases whose number has bit *n*, so every combination comes round.
-- Give it to the launcher: `-More @{LEONIDA_AB='4,LEONIDA_STORE_BESIDE'}`. `play-nvidia.ps1` removes the `LEONIDA_*`
-  variables of the window it starts in (four paths aside), so `$env:LEONIDA_AB = ...` before it is lost without a word.
+- Give it to the launcher: `-More @{BOBSVI_AB='4,BOBSVI_STORE_BESIDE'}`. `play-nvidia.ps1` removes the `BOBSVI_*`
+  variables of the window it starts in (four paths aside), so `$env:BOBSVI_AB = ...` before it is lost without a word.
   The same goes for every variable of section 5.
 - More than eight names, or a phase of one second or less, and there is no A/B at all, again without a word. Look for
   the `A/B phase` lines in the log.
 - A plain on/off switch named there goes by the phase instead of its own variable. For a switch with a value or a list
   the phase only says whether that value counts, so give the value too, in the same `-More`: without
-  `LEONIDA_GUARD_HOT=<ms>` or the hashes of `LEONIDA_SKIP_TRY_A` both sides are off and the A/B compares nothing with
-  nothing. The same goes for another switch it needs (`LEONIDA_PORT_GUARD` for `LEONIDA_GUARD_HOT`). "See the code"
+  `BOBSVI_GUARD_HOT=<ms>` or the hashes of `BOBSVI_SKIP_TRY_A` both sides are off and the A/B compares nothing with
+  nothing. The same goes for another switch it needs (`BOBSVI_PORT_GUARD` for `BOBSVI_GUARD_HOT`). "See the code"
   under *Kind* in [switches.md](../d3d12/docs/switches.md) is a sign to look there first.
 - Only switches the code reads that way follow it; for any
   other name the phases are logged and nothing changes, so check the name in [switches.md](../d3d12/docs/switches.md)
   or the code before you believe a "no difference".
-- Not every switch may be turned in play: `findings.md` has one that ends the title (`LEONIDA_ASYNC_SUBMIT`).
+- Not every switch may be turned in play: `findings.md` has one that ends the title (`BOBSVI_ASYNC_SUBMIT`).
 - Each phase ends with a line `A/B phase <n> bits <b> on [...]`: frames, mean, median, p90, draws a frame, the card's
   idle and busy time a frame and the submitting thread's work a frame. The first second of a phase is left out.
 
@@ -70,7 +70,7 @@ A change of code, or a switch that cannot be turned in play, needs separate runs
 
 ## 4. Which number means what
 
-- **Frame time, not only frames a second.** The line `leonida_gpu::host: <n> fps, <ms> ms/frame (...)` counts rendered
+- **Frame time, not only frames a second.** The line `bobsvi_gpu::host: <n> fps, <ms> ms/frame (...)` counts rendered
   frames. With frame generation the screen shows more; say which you mean, or measure with `-NoFrameGen`.
 - Report the median and a low percentile, and leave the menu and the loading out.
 - **A sum over all threads is not a part of the frame.** "All threads", "list calls ... ms", the process's CPU time and
@@ -87,9 +87,9 @@ All in builds with `diagnostics`; each costs something, so do not read frame rat
 
 | Tool | What it answers |
 |---|---|
-| `LEONIDA_TIMELINE=<file>` (with `LEONIDA_TIMELINE_AT`, `LEONIDA_TIMELINE_FRAMES`) | A trace of a few frames for `chrome://tracing` or Perfetto, and a text summary with **the chain of work and waits each present came out of**: the tool for "what does the frame wait for". |
-| `LEONIDA_PROFILE=<from>,<to>,<ms>,<file>` (with `LEONIDA_PROFILE_ONLY=<thread name>`) | Stack samples by thread, waits included, from inside the process. Always with `LEONIDA_PROFILE_ONLY` and a thread of the runtime: without it the busiest threads are taken, the title's among them, and `findings.md` has a run that a walk of a title's stack ended. For those, use the timeline. |
-| `LEONIDA_GPU_TIMING=1` with `LEONIDA_D3D12_DRED=1` | The commands' time on the card. The launcher sets `LEONIDA_D3D12_DRED` to `faults`, which is not enough, so give both. Each list is then submitted on its own and `LEONIDA_LATE_WAIT` is off: good for which command costs what, not for how long the frame is. |
+| `BOBSVI_TIMELINE=<file>` (with `BOBSVI_TIMELINE_AT`, `BOBSVI_TIMELINE_FRAMES`) | A trace of a few frames for `chrome://tracing` or Perfetto, and a text summary with **the chain of work and waits each present came out of**: the tool for "what does the frame wait for". |
+| `BOBSVI_PROFILE=<from>,<to>,<ms>,<file>` (with `BOBSVI_PROFILE_ONLY=<thread name>`) | Stack samples by thread, waits included, from inside the process. Always with `BOBSVI_PROFILE_ONLY` and a thread of the runtime: without it the busiest threads are taken, the title's among them, and `findings.md` has a run that a walk of a title's stack ended. For those, use the timeline. |
+| `BOBSVI_GPU_TIMING=1` with `BOBSVI_D3D12_DRED=1` | The commands' time on the card. The launcher sets `BOBSVI_D3D12_DRED` to `faults`, which is not enough, so give both. Each list is then submitted on its own and `BOBSVI_LATE_WAIT` is off: good for which command costs what, not for how long the frame is. |
 
 ## 6. Before you report a cause
 

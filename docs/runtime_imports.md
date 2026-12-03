@@ -145,7 +145,7 @@ exits 0 with nothing on stderr:
 
 ```powershell
 $game = "D:\path\to\your\package"
-$scratch = Join-Path $env:TEMP 'leonida-overlay'
+$scratch = Join-Path $env:TEMP 'bobsvi-overlay'
 runtime\build\gta6rt.exe --dry-run "D:\path\to\game_scarlett_master.exe" --game-dir $game --overlay $scratch
 ```
 
@@ -188,7 +188,7 @@ the HRESULT and call through the object at once; that object answers every slot 
 `xg_xs_test` covers the model (hand-checked addresses, mip tails, a bijection and round trip over every element) and the
 shim's slots. The table above was measured before this shim and still lists these two as unimplemented; they are served
 now.
-Set `LEONIDA_XG_TRACE=1` to log the first 1024 calls per entry point; the source notes are in
+Set `BOBSVI_XG_TRACE=1` to log the first 1024 calls per entry point; the source notes are in
 [xg_xs_THIRD_PARTY.md](../runtime/shims/xg_xs_THIRD_PARTY.md).
 
 Only two of these DLLs have a shim in the repository (`xmem.dll` and `d3d12_xs.dll`), and they are not complete:
@@ -253,7 +253,7 @@ its audio drivers disabled; refusing the enumerator itself stops it the same way
 
 So `CoCreateInstance` of that class goes to `runtime/shims/silent_audio.cpp` (hooked in `shims/com_shim.cpp`). When
 the host's enumerator has a default render endpoint it is returned unchanged. When it has none, or cannot be made, or
-`LEONIDA_AUDIO=silent` is set, the title gets an enumerator whose render answers are a **silent output endpoint** of the
+`BOBSVI_AUDIO=silent` is set, the title gets an enumerator whose render answers are a **silent output endpoint** of the
 runtime's own: `GetDefaultAudioEndpoint(eRender)`, `EnumAudioEndpoints(eRender)` (active devices) and `GetDevice` with
 its ID give an active `IMMDevice` whose property store has a friendly name and the device format; `Activate` gives
 `ISpatialAudioClient`, `ISpatialAudioClient2`, `IAudioClient`, `IAudioClient2` or `IAudioClient3` (any other interface
@@ -265,10 +265,10 @@ takes any PCM or float format in shared mode (event-driven or polled), and `GetS
 (a scratch buffer), `IAudioClock`, `ISimpleAudioVolume` and `IAudioStreamVolume`. A clock consumes the written frames
 in real time, so `GetCurrentPadding` drains, and an event-driven stream's event is signalled every 10 ms period
 while it runs, so a title that paces its mixer on the event keeps running. Capture questions keep the host's answer
-(with `LEONIDA_AUDIO=silent` the host's enumerator is only made when one comes). Endpoint notification callbacks are
+(with `BOBSVI_AUDIO=silent` the host's enumerator is only made when one comes). Endpoint notification callbacks are
 accepted and never called. Nothing opens or touches a host audio device, and every sample is discarded. The first
 silent device handed out prints one `[rt] audio: serving the silent output endpoint (<reason>)` line, the reason being
-the host's failed call or `LEONIDA_AUDIO=silent`.
+the host's failed call or `BOBSVI_AUDIO=silent`.
 
 The mix format is 48 kHz, 32-bit float, 7.1 (eight channels, mask `0x63F`). 48 kHz float is the shared-mode
 format of the Windows audio engine and of the console's. 7.1 is the console's case, and a hypothesis, not measured
@@ -277,7 +277,7 @@ console title is built for eight channels, where stereo would be the usual answe
 itself takes any channel count, so a title that asks for fewer is not refused. `silent_audio_test`
 covers the enumerator over stand-in hosts with and without an endpoint and with none, a render stream run for a
 few periods with its event and padding checked, a spatial stream run for ten passes, and the `CoCreateInstance` hook
-with `LEONIDA_AUDIO=silent`.
+with `BOBSVI_AUDIO=silent`.
 
 ## Console paths and the write overlay
 
@@ -387,10 +387,10 @@ value and handle goes to the host's advapi32 unchanged. It follows the `RegQuery
 `REG_DWORD` is reported when the type pointer is set, a null data pointer is a size query (4 bytes), a buffer under
 4 bytes gives `ERROR_MORE_DATA` with the size, and a data pointer without a size is `ERROR_INVALID_PARAMETER`.
 
-One setting drives both answers (`runtime/shims/console_identity.h`): `LEONIDA_DEVICE_TYPE` 6 gives `ConsoleMode`
+One setting drives both answers (`runtime/shims/console_identity.h`): `BOBSVI_DEVICE_TYPE` 6 gives `ConsoleMode`
 `0x60`, 7 (also the default) gives `0x64`, 8 (devkit) gives `0x68`. For the types that have no value (0, 1, 2 to 5) the
 key is not ours and the host registry answers, so a missing key stays missing, as on a PC. The first answer of each
-value is logged once: `[rt] registry: ConsoleMode answered 0x64 (LEONIDA_DEVICE_TYPE=7)`. `advapi32.dll` is a host
+value is logged once: `[rt] registry: ConsoleMode answered 0x64 (BOBSVI_DEVICE_TYPE=7)`. `advapi32.dll` is a host
 module in `rt::shims::owns_dll`: `LoadLibrary("advapi32.dll")` still returns the real module.
 
 Credit: the pseudo key design and the value numbers follow VIctory `crates/victory-hle/src/modules/xsystem.rs`
@@ -402,7 +402,7 @@ Credit: the pseudo key design and the value numbers follow VIctory `crates/victo
 
 The table above has no unimplemented imports, but the game executable will. A call to one used to return 0
 silently, which for an `HRESULT` function is `S_OK` with its out parameters never written; the caller then carries on
-with stale pointers and fails somewhere unrelated. `LEONIDA_UNIMPLEMENTED` chooses what the thunk does instead
+with stale pointers and fails somewhere unrelated. `BOBSVI_UNIMPLEMENTED` chooses what the thunk does instead
 (details in `runtime/README.md`):
 
 - `log` (default): print the name once, return 0. Unchanged.
@@ -426,7 +426,7 @@ measurement in `d3d12_vulkan.md`, because its page could not be found.
 
 - **Delay imports are bound eagerly.** `Loader::bind_imports` (`runtime/src/pe_loader.cpp`) binds the delay-import
   table at load time, like the import table, so `--dry-run` shows the whole import surface. A delay-loaded DLL or
-  function that nothing serves becomes an unimplemented thunk, which follows `LEONIDA_UNIMPLEMENTED` at its first
+  function that nothing serves becomes an unimplemented thunk, which follows `BOBSVI_UNIMPLEMENTED` at its first
   call (return 0 by default). On Windows the delay-load helper raises `0xC06D007E` (module not found) or
   `0xC06D007F` (procedure not found) at that call instead, and a title can catch it and take a fallback; that fallback
   never runs here. `--trace` writes a `delay_import_unimplemented` event (`module`, `import`) for each such import
@@ -531,7 +531,7 @@ trio (23-25). What the slots must answer is still **not measured**; that is the 
   `IXUserGamertagImpl` (`XUserGetGamertag`) is a second interface.
 - **The user:** one offline local user, always signed in. `XUserAddAsync` adds it with or without
   `AddDefaultUserSilently` (with `AllowGuests` as well, it's `E_INVALIDARG`, as documented). It has fixed non-zero user
-  and local ids, is not a guest, is an adult, and has every privilege. Its gamertag comes from `LEONIDA_GAMERTAG` (15
+  and local ids, is not a guest, is an adult, and has every privilege. Its gamertag comes from `BOBSVI_GAMERTAG` (15
   printable ASCII characters at most), `Player` otherwise.
 - **Handles:** each one is its own allocation, closed once by `XUserCloseHandle`. `XUserCompare` is 0 for any two
   handles, since they all name the one user.
@@ -554,7 +554,7 @@ trio (23-25). What the slots must answer is still **not measured**; that is the 
 `XGameSaveImpl` (`runtime/shims/xgameruntime_gamesave.cpp`) is served from the same layout, also **not measured**:
 - **Interfaces:** the class id doubles as `IXGameSaveImpl`'s; `IXGameSaveImpl2` (adds the three `XGameSaveFiles`
   slots, 30-32) and `IXGameSaveImpl3` (no methods of its own) answer with the same 33-slot vtable.
-- **Storage:** `LEONIDA_SAVE_DIR\local-user\<container>\<blob>`, defaulting to `%LOCALAPPDATA%\Leonida\saves`,
+- **Storage:** `BOBSVI_SAVE_DIR\local-user\<container>\<blob>`, defaulting to `%LOCALAPPDATA%\BobsVI\saves`,
   names %-encoded: the layout `tools/saves.py import` writes ([saves.md](saves.md#importing-into-the-runtime)).
   `XGameSaveFilesGetFolderWithUi*` gives `<root>\files\<configId>`.
 - **Updates:** writes and deletes are buffered; `XGameSaveSubmitUpdate` writes each new blob beside its final name,
@@ -569,7 +569,7 @@ trio (23-25). What the slots must answer is still **not measured**; that is the 
   and `XGameSaveGetContainerInfo` of a missing container returns `S_OK` without a callback. `syncOnDemand` is
   ignored: nothing syncs offline.
 
-`LEONIDA_TRACE_XGAMESAVE=1` logs every call of these slots as one `[rt] xgamesave:` line on stderr, with the
+`BOBSVI_TRACE_XGAMESAVE=1` logs every call of these slots as one `[rt] xgamesave:` line on stderr, with the
 milliseconds since the process started and the thread: the handles, container and blob names, sizes and
 HRESULT, never the blob contents. An async call (`InitializeProvider`, `GetRemainingQuota`, `DeleteContainer`,
 `ReadBlobData`, `SubmitUpdate`, `FilesGetFolderWithUi`) logs four more lines: `schedule` when `XAsyncSchedule` is
@@ -577,7 +577,7 @@ called, `run` when the work starts on the title's queue (`waited=` is the gap), 
 the `...Result` call that collects it. A job that waits behind a stalled queue, or a result the title never
 collects, then shows in a run's log. Unset, nothing is logged beyond the one line when the provider opens.
 
-`xgameruntime_gamesave_test` drives every slot against a temporary `LEONIDA_SAVE_DIR`. With the trace on, it
+`xgameruntime_gamesave_test` drives every slot against a temporary `BOBSVI_SAVE_DIR`. With the trace on, it
 checks the lines of a write and a read.
 
 `XStoreImpl` (`runtime/shims/xgameruntime_store.cpp`), from the same layout; the game-license struct is measured
@@ -603,7 +603,7 @@ on the executable, the rest is not:
 `XGameEventImpl`, `XGameUiImpl`, `XGameStreamingImpl`, `XDisplayImpl`, `XUserDeviceImpl`, `XAccessibilityImpl` and
 `XLauncherImpl` (`runtime/shims/xgameruntime_offline.cpp`), from the same layout, also **not measured**:
 - **`XGameEventWrite`** succeeds; the events are dropped. The first one's name is logged, and
-  `LEONIDA_LOG_GAME_EVENTS=1` logs each with its dimensions and measurements.
+  `BOBSVI_LOG_GAME_EVENTS=1` logs each with its dimensions and measurements.
 - **Dialogs:** a message dialog's title, text and buttons go to the log (`[rt] game dialog:`), and it completes at
   once with its default button; an error dialog's HRESULT and context are logged and it is dismissed. So an error
   the game would show on screen at boot is readable in the log. Every other UI (profile cards, pickers, text entry,
@@ -621,7 +621,7 @@ on the executable, the rest is not:
 
 - **Accessibility and speech** (`IXAccessibilityImpl2`, slots 3-21): `XHighContrastGetMode` (5) answers Off and
   `XClosedCaptionSetEnabled` (4) is accepted. One silent voice is installed:
-  `XSpeechSynthesizerEnumerateInstalledVoices(context, callback)` (8) calls back once, with voice id `leonida-silent`
+  `XSpeechSynthesizerEnumerateInstalledVoices(context, callback)` (8) calls back once, with voice id `bobsvi-silent`
   and language `en-US` (the GDK reference's `XSpeechSynthesizerVoiceInformation` layout), and returns `S_OK`
   (`E_INVALIDARG` without a callback). `XSpeechSynthesizerCreate` (9) hands
   out a synthesizer handle that speaks with it (`E_POINTER` for a null out pointer). Close (10), set default voice (11)
@@ -639,7 +639,7 @@ on the executable, the rest is not:
   Side effect on the host: while the title holds a deferral, Windows keeps the PC's display on.
 - **ASSUMPTION:** the parameter lists of the speech calls and `XHighContrastGetMode` (Off is 0), from the GDK
   reference; only the argument counts were measured, from `tools/gdk_runtime_calls.py` on the executable.
-- **HDR:** `XDisplayTryEnableHdrMode` answers Disabled, because the host output is SDR. With `LEONIDA_HDR=1` it
+- **HDR:** `XDisplayTryEnableHdrMode` answers Disabled, because the host output is SDR. With `BOBSVI_HDR=1` it
   answers Enabled with the documented default tone-map luminances (0.01, 1000, 1000 nits).
 - **Devices:** every device belongs to the offline user (`XUserFindForDevice` hands out an `XUserHandle` the title
   closes). `XUserRegisterForDeviceAssociationChanged` (slot 4) and
@@ -653,7 +653,7 @@ on the executable, the rest is not:
   documented for desktop. `APP_LOCAL_DEVICE_ID` is taken to be 32 bytes; no caller in the executable confirms it.
 
 `xgameruntime_offline_test` drives the five classes; `xgameruntime_offline_hdr` runs it again with
-`LEONIDA_HDR=1`.
+`BOBSVI_HDR=1`.
 
 Two more classes are served from `tools/gdk_runtime_calls.py`'s measurement of `libHttpClient.GDK.dll` (it finds the
 thunks in the code without running it and prints, per class, the interface id asked for, the slots called and the
@@ -865,7 +865,7 @@ the host's own `sendto` binds to `0.0.0.0`), and the multicast and `WSAJoinLeaf`
 - It proves the loader parses real Xbox Series PE files, maps their sections, applies no unnecessary relocation,
   walks their import tables, and classifies every thunk.
 - The loader also registers each image's unwind table. `pe_loader_test` checks, for every DLL present in
-  `LEONIDA_GAME_DIR`, that the whole exception directory is registered, that `RtlLookupFunctionEntry` returns
+  `BOBSVI_GAME_DIR`, that the whole exception directory is registered, that `RtlLookupFunctionEntry` returns
   each entry for its first byte, and that the entry point is covered (directly, or through the `jmp rel32` thunks
   an incrementally linked entry point goes through: a thunk touches no stack, so it has no entry of its own).
   Measured on all 16 DLLs: every table passes the loader's checks and every entry resolves to itself.

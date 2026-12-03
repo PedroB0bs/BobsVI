@@ -1,6 +1,6 @@
 # The in-game gate
 
-One command runs the D3D12 runtime (`leonida.exe`) in the game for a set time in the world and says PASS, FAIL or ERROR. The same way on every machine. It is what a change to the render path needs before merge ("300 s in the world, no device loss"). It also gives the numbers an A/B compares: one `summary.json` per run, in one format.
+One command runs the D3D12 runtime (`bobsvi-runtime.exe`) in the game for a set time in the world and says PASS, FAIL or ERROR. The same way on every machine. It is what a change to the render path needs before merge ("300 s in the world, no device loss"). It also gives the numbers an A/B compares: one `summary.json` per run, in one format.
 
 The script is `scripts/game-gate.ps1` (Windows, PowerShell 7). The parser is `tools/game_gate.py` (standard library only). The tests are in `tests/test_game_gate.py`.
 
@@ -8,7 +8,7 @@ The script is `scripts/game-gate.ps1` (Windows, PowerShell 7). The parser is `to
 
 It needs PowerShell 7 (`pwsh`). Windows PowerShell 5.1 (`powershell.exe`) refuses the script with a message before anything runs, from its `#Requires -Version 7.0` line.
 
-Build the runtime first (`d3d12\scripts\build-nvidia.ps1`). The gate refuses to start without `d3d12\target\diag\leonida.exe`, because the play script would build it inside the timed run. For the same reason it refuses a build noted as made without DLSS (`built-with.txt`) once NVIDIA's SDK is in `d3d12\nvidia-sdk`: the play script makes that build again with DLSS at its next start (not with `-NoDlss` in `-PlayArgs`, and not without cargo).
+Build the runtime first (`d3d12\scripts\build-nvidia.ps1`). The gate refuses to start without `d3d12\target\diag\bobsvi-runtime.exe`, because the play script would build it inside the timed run. For the same reason it refuses a build noted as made without DLSS (`built-with.txt`) once NVIDIA's SDK is in `d3d12\nvidia-sdk`: the play script makes that build again with DLSS at its next start (not with `-NoDlss` in `-PlayArgs`, and not without cargo).
 
 Make a data template once:
 1. Play to the place the runs should start from.
@@ -19,13 +19,13 @@ Each run gets a copy of it, so your own saves are never touched. A save is game 
 
 ```powershell
 pwsh -NoProfile -File scripts\game-gate.ps1 run -Game <game folder> -Data <data folder> -DataTemplate <template> `
-    -Name base [-PlayArgs '<play-d3d12.ps1 switches>'] [-More 'LEONIDA_X=1;LEONIDA_KEYS=40:Enter,60:Enter'] [-WorldSeconds 300]
+    -Name base [-PlayArgs '<play-d3d12.ps1 switches>'] [-More 'BOBSVI_X=1;BOBSVI_KEYS=40:Enter,60:Enter'] [-WorldSeconds 300]
 pwsh -NoProfile -File scripts\game-gate.ps1 start <same options>   # detached: returns at once, prints the run folder
 pwsh -NoProfile -File scripts\game-gate.ps1 stop -RunDir <run folder>
 ```
 
 - **The play script's switches.** `-PlayArgs` passes them on as they are, for example `-SeriesS -NoFrameGen`.
-- **Reaching the world.** The gate does not drive the menus. Pass key presses with `LEONIDA_KEYS`; they are timed from the start of the process, so allow for the precompile.
+- **Reaching the world.** The gate does not drive the menus. Pass key presses with `BOBSVI_KEYS`; they are timed from the start of the process, so allow for the precompile.
 - **The caches.** `-Data` keeps its caches (`cache-2`); only the saves are copied. The first start after a translator change translates every shader again: run once before measuring.
 - **Ending the run.** It stops when the time in the world reaches `-WorldSeconds`, when a `STOP` file appears in the run folder (`stop`), or after `-MaxMinutes` (45).
 - **How it stops.** With `WM_SYSCOMMAND`/`SC_CLOSE`, the runtime's own end: the title is suspended and the pipeline cache saved. It kills the game only if it has not ended 60 s later.
@@ -38,21 +38,21 @@ The run folder (under `-RunRoot`, by default `<Data>\gate-runs`, refused inside 
 | `run.json` | Name, start time, commit, exe hash, build features, card, driver, options |
 | `launch.ps1` | How the game was started |
 | `settings.txt` | The play script's `-DryRun` |
-| `leonida-settings.txt` | The F1 menu file, when there was one (it changes every run, so the summary warns) |
+| `bobsvi-settings.txt` | The F1 menu file, when there was one (it changes every run, so the summary warns) |
 | `launcher.txt` | The play script's output, with the precompile lines |
-| `leonida.log` | The runtime's log, with `LEONIDA_LOG=info,leonida_gpu::frame=debug` (one line per present) |
+| `bobsvi.log` | The runtime's log, with `BOBSVI_LOG=info,bobsvi_gpu::frame=debug` (one line per present) |
 | `events.jsonl` | What the gate did and saw: the game found, the stop asked for and why, a kill, the exit code |
 | `data\` | The run's copy of the template, and the runtime's `crashes.log` |
 | `summary.json` | The result, below |
 
-## summary.json (`leonida-gate-summary/1`)
+## summary.json (`bobsvi-gate-summary/1`)
 
 Times are seconds since the run started. The summary holds numbers, switch names and verdicts only. It never holds a path, a user or machine name, or text the title printed. A fault is told by the kind of module it was in, not by its name or address.
 
 | Field | Meaning |
 | --- | --- |
 | `run` | Name, start time, commit, `dirty` (a tracked file changed), `untracked` (how many files git does not track), exe hash (16 hex), build features, card, driver, play arguments, `world_seconds` |
-| `settings` | The `LEONIDA_*` settings from the runtime's `settings` line, as it shows them (folders hidden). Empty, with a warning, from a runtime without that line |
+| `settings` | The `BOBSVI_*` settings from the runtime's `settings` line, as it shows them (folders hidden). Empty, with a warning, from a runtime without that line |
 | `precompile` | From the launcher: shaders in the cache and the seconds that took, pipelines known, made before, to make, made, their seconds and median ms |
 | `times.world_at_s` | The world: the first of two frame lines in a row with 500 draws a frame or more. Cutscenes count: a save that opens on one is in the world. Like every time here, it counts from the gate's start, so the precompile is in it (its seconds are `precompile.shaders_s` and `precompile.made_s`) |
 | `times.warm_at_s` | From then on, 60 s in the world with no pipeline being made and no wait for one that ran out. Draws dropped for a pipeline the host never has go on all run long and do not count |

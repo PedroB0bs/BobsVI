@@ -387,7 +387,7 @@ of every placed tile, derived from your own copy of the game: keep it local.
 
 The shoreline mask matcher can use a dependency-free Rust library for overlap ranking and order-constrained
 alignment. Build it in the default Cargo target directory; the tool picks up the release library automatically.
-Without a usable library, or with `LEONIDA_WORLD_ATLAS_NATIVE=0`, the NumPy/Python matcher still runs. This does
+Without a usable library, or with `BOBSVI_WORLD_ATLAS_NATIVE=0`, the NumPy/Python matcher still runs. This does
 not change image decoding, mask extraction, the other grid matchers, or the report format.
 
 ```powershell
@@ -395,7 +395,7 @@ cargo build --release --locked --offline --manifest-path tools/world_atlas_nativ
 python -I tests/test_world_grid_atlas_native.py
 ```
 
-Set `LEONIDA_WORLD_ATLAS_BENCHMARK=1` to include a synthetic benchmark. It times the matching kernel (including
+Set `BOBSVI_WORLD_ATLAS_BENCHMARK=1` to include a synthetic benchmark. It times the matching kernel (including
 Python-to-Rust packing) separately from the full mask report, where finding the background and extracting the
 masks can dominate runtime. Neither test reads game files.
 

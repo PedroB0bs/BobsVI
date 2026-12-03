@@ -1,7 +1,7 @@
 //! Building the runtime for `setup`. Where bobsvi.exe is beside this program (it runs this program, or this
 //! program is it), `bobsvi build` does it, so the launcher's own build is the one used. Elsewhere cargo runs
 //! as d3d12\scripts\build-nvidia.ps1 runs it for its default profile (diag): with DLSS where NVIDIA's files are
-//! in d3d12\nvidia-sdk\DLSS, and built-with.txt written beside leonida.exe afterwards.
+//! in d3d12\nvidia-sdk\DLSS, and built-with.txt written beside bobsvi-runtime.exe afterwards.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -52,7 +52,7 @@ fn cargo_build(root: &Path, no_dlss: bool, mut path: OsString) -> i32 {
     {
         let sdk = std::path::absolute(&dlss_sdk).unwrap_or(dlss_sdk);
         println!("Building with DLSS (SDK: {})", sdk.display());
-        command.env("LEONIDA_DLSS_SDK", sdk);
+        command.env("BOBSVI_DLSS_SDK", sdk);
         FEATURES_DLSS
     } else {
         println!(
@@ -67,7 +67,7 @@ fn cargo_build(root: &Path, no_dlss: bool, mut path: OsString) -> i32 {
             "--profile",
             "diag",
             "-p",
-            "leonida",
+            "bobsvi-runtime",
             "--features",
             features,
         ])
@@ -82,7 +82,7 @@ fn cargo_build(root: &Path, no_dlss: bool, mut path: OsString) -> i32 {
         }
         println!(
             "Built: {}. Next: scripts\\play-nvidia.ps1 -Exe <your copy's executable>",
-            root.join(r"target\diag\leonida.exe").display()
+            root.join(r"target\diag\bobsvi-runtime.exe").display()
         );
     }
     code

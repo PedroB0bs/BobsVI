@@ -40,8 +40,8 @@ impl Repo {
         self.d3d12.join("target").join(build)
     }
 
-    pub fn leonida(&self, build: &str) -> PathBuf {
-        self.target(build).join("leonida.exe")
+    pub fn runtime_exe(&self, build: &str) -> PathBuf {
+        self.target(build).join("bobsvi-runtime.exe")
     }
 }
 

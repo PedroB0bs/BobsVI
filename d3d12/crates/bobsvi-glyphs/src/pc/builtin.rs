@@ -13,7 +13,7 @@ use super::{CANVAS, MARGIN, rgba_of};
 use super::trace::Kind;
 
 /// What a slot shows: the keys of the on-foot table of the runtime's keyboard
-/// (d3d12/crates/leonida-hle/src/modules/gameinput/kbm.rs, SHARED and FOOT_ONLY) for the pad input the Xbox glyph
+/// (d3d12/crates/bobsvi-hle/src/modules/gameinput/kbm.rs, SHARED and FOOT_ONLY) for the pad input the Xbox glyph
 /// stands for (docs/prompt_glyphs.md, "N to button"); the mouse is the right stick (`MouseLook`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Show {

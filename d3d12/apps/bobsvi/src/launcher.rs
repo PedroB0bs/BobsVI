@@ -1,5 +1,5 @@
-//! The launcher's settings and the commands its buttons run (tools/leonida_launcher.py's pure part). The settings
-//! file is the Python launcher's, %APPDATA%\Leonida\launcher.json, with the same keys and checks, so what was saved
+//! The launcher's settings and the commands its buttons run (tools/bobsvi_launcher.py's pure part). The settings
+//! file is the Python launcher's, %APPDATA%\BobsVI\launcher.json, with the same keys and checks, so what was saved
 //! there carries over both ways.
 
 use std::path::{Path, PathBuf};
@@ -244,13 +244,13 @@ impl Settings {
     }
 }
 
-/// %APPDATA%\Leonida
+/// %APPDATA%\BobsVI
 pub fn config_dir() -> PathBuf {
     let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| {
         let home = std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_default();
         home.join("AppData").join("Roaming")
     });
-    base.join("Leonida")
+    base.join("BobsVI")
 }
 
 pub fn config_path() -> PathBuf {
@@ -266,11 +266,11 @@ pub fn local_data_dir() -> PathBuf {
 }
 
 pub fn logs_dir() -> PathBuf {
-    local_data_dir().join("Leonida").join("logs")
+    local_data_dir().join("BobsVI").join("logs")
 }
 
 pub fn captures_dir() -> PathBuf {
-    local_data_dir().join("Leonida").join("captures")
+    local_data_dir().join("BobsVI").join("captures")
 }
 
 /// Where the runtime saves pictures: the F4 menu's screenshots (next to the exe) and the F9 captures.
@@ -367,9 +367,9 @@ pub fn switch_args(s: &Settings) -> Vec<String> {
 }
 
 /// The settings file BobsVI's starts apply (profiles\bobsvi.txt as --settings-file), when it is there. Launcher.bat
-/// sets LEONIDA_BRAND=leonida to start without it.
+/// sets BOBSVI_PLAIN=1 to start without it.
 pub fn brand_settings_file(repo: &Path) -> Option<PathBuf> {
-    if std::env::var("LEONIDA_BRAND").is_ok_and(|b| b.trim().eq_ignore_ascii_case("leonida")) {
+    if std::env::var("BOBSVI_PLAIN").is_ok_and(|v| v.trim() == "1") {
         return None;
     }
     let path = repo.join("profiles").join("bobsvi.txt");
@@ -378,7 +378,7 @@ pub fn brand_settings_file(repo: &Path) -> Option<PathBuf> {
 
 /// Whether the play build is there (Cargo.toml's `play` profile: thin LTO, one code generation unit).
 pub fn play_built(repo: &Path) -> bool {
-    repo.join("d3d12").join("target").join("play").join("leonida.exe").is_file()
+    repo.join("d3d12").join("target").join("play").join("bobsvi-runtime.exe").is_file()
 }
 
 /// The build BobsVI's starts run: play once it is built, else none named (diag). The turbo build is not taken on its
@@ -425,9 +425,9 @@ pub fn tool_args(name: &str, game: &str) -> Result<Vec<String>, String> {
     Ok(args)
 }
 
-/// Whether the build PLAY falls back to (d3d12\target\diag\leonida.exe) is there.
+/// Whether the build PLAY falls back to (d3d12\target\diag\bobsvi-runtime.exe) is there.
 pub fn runtime_built(repo: &Path) -> bool {
-    repo.join("d3d12").join("target").join("diag").join("leonida.exe").is_file()
+    repo.join("d3d12").join("target").join("diag").join("bobsvi-runtime.exe").is_file()
 }
 
 /// The state shown after a line of output (a heuristic over the start's own messages).
@@ -472,7 +472,7 @@ mod tests {
 
     #[test]
     fn the_python_launchers_file_reads_back_the_same() {
-        // What leonida_launcher.py's save_settings writes, byte for byte.
+        // What bobsvi_launcher.py's save_settings writes, byte for byte.
         let python = "{\n  \"game_dir\": \"C:\\\\Games\\\\GTA6\",\n  \"data_dir\": \"\",\n  \"mods_dir\": \"\",\n  \"dlss\": true,\n  \"ray_tracing\": false,\n  \"smooth_motion\": false,\n  \"precompile\": true,\n  \"precompile_all\": false,\n  \"series_x\": false,\n  \"quality\": false,\n  \"resolution\": \"\",\n  \"capture\": false,\n  \"log\": true,\n  \"series_s\": true,\n  \"dlss_mode\": \"\",\n  \"frame_gen\": 0,\n  \"fsr_frame_gen\": true,\n  \"aspect\": \"\",\n  \"present_scale\": \"\",\n  \"adapter\": \"\",\n  \"background\": \"\"\n}\n";
         let s = normalise(&json::parse(python).unwrap());
         assert_eq!(s.game_dir, r"C:\Games\GTA6");
@@ -593,16 +593,16 @@ mod tests {
         assert_eq!(brand_settings_file(repo), None);
         assert_eq!(brand_build(repo), None);
         std::fs::create_dir_all(repo.join("profiles")).unwrap();
-        std::fs::write(repo.join("profiles").join("bobsvi.txt"), "LEONIDA_X=1\n").unwrap();
+        std::fs::write(repo.join("profiles").join("bobsvi.txt"), "BOBSVI_X=1\n").unwrap();
         assert_eq!(brand_settings_file(repo), Some(repo.join("profiles").join("bobsvi.txt")));
         let play = repo.join("d3d12").join("target").join("play");
         std::fs::create_dir_all(&play).unwrap();
-        std::fs::write(play.join("leonida.exe"), b"").unwrap();
+        std::fs::write(play.join("bobsvi-runtime.exe"), b"").unwrap();
         assert_eq!(brand_build(repo), Some("play"));
         // A turbo build is never taken on its own.
         let turbo = repo.join("d3d12").join("target").join("turbo");
         std::fs::create_dir_all(&turbo).unwrap();
-        std::fs::write(turbo.join("leonida.exe"), b"").unwrap();
+        std::fs::write(turbo.join("bobsvi-runtime.exe"), b"").unwrap();
         assert_eq!(brand_build(repo), Some("play"));
         let file = repo.join("profiles").join("bobsvi.txt");
         let args = play_args(&with_game(), Some(&file), Some("play")).unwrap();
@@ -617,7 +617,7 @@ mod tests {
         assert!(!lines.is_empty());
         for line in lines {
             let (name, value) = line.split_once('=').unwrap();
-            assert!(name.starts_with("LEONIDA_") && name[8..].bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_'), "{line}");
+            assert!(name.starts_with("BOBSVI_") && name["BOBSVI_".len()..].bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_'), "{line}");
             assert!(!value.contains(char::is_whitespace), "{line}");
         }
     }

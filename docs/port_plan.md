@@ -1,7 +1,7 @@
-# Port plan: what to take from VIctory into Leonida, in order
+# Port plan: what to take from VIctory into BobsVI, in order
 
-Leonida's runtime is the base; VIctory (`victory/`) is the reference that has
-run the title. This plan lists what the title needs that Leonida's runtime does
+BobsVI's runtime is the base; VIctory (`victory/`) is the reference that has
+run the title. This plan lists what the title needs that BobsVI's runtime does
 not do yet, in the order the title hits it, and where each fix lands.
 Path roots: `L\` = `runtime\`, `V\` = `victory\crates\victory-gpu\src\`,
 `VH\` = `victory\crates\victory-hle\src\modules\`.
@@ -35,23 +35,23 @@ console layouts: list slots from 59 and queue slots from 14 are two slots later
 take every slot's meaning from the slot tables in `L\shims\d3d12_xs_slots.h`
 (device, queue, list, fence; each entry cites its source), with that switch: a
 device created as `ID3D12Device11` gets the console layouts, any other keeps the
-PC order Leonida's own PC-interface tests use. `L\test\xs_proxy_mock_test.cpp`
+PC order BobsVI's own PC-interface tests use. `L\test\xs_proxy_mock_test.cpp`
 checks every queue and list slot of the tables through the proxies.
 
 Boot, in order:
 
-| # | Title calls (VIctory reference) | Leonida now |
+| # | Title calls (VIctory reference) | BobsVI now |
 |---|---|---|
 | 1 | Queue Signal 16, Wait 17, GetTimestampFrequency 18 (`queue.rs:960-987`) | PC 14/15/16; GetDesc 28 → PC 18, the return buffer first or second |
 | 2 | Fence slot 12: address of the 64-bit value the title polls (`fence.rs:21-27,136-139`) | a word the proxy keeps at the fence's completed value (CPU signals at once, queue signals through one completion event per signal) |
 | 3 | Device 69 (debug filter, no-op), 127 CreateCommittedResource3 for back buffers (`device.rs:442,457`; `resource.rs:2162-2186`) | 69 S_OK; 127 → PC CreateCommittedResource3 (PC description, ALLOW_DISPLAY cleared), else CreateCommittedResource |
-| 4 | Queue 35 ExecuteX, 34 Signal2X, 32 PresentX (`queue.rs:597-610,757-841`); the title's window (`host.rs` `title_window`, `window`; `victory-hle` `lifecycle.rs` `CreateWindowExA`) | 35 → PC 10, 34 → PC 14; 32 → `L\shims\xbox_window.cpp` on the Vulkan device: the title's own window (its `CreateWindowExA` fitted to the screen, `L\shims\title_window.cpp`) or one of the runtime's, a swapchain on the presenting queue, `XboxPresentation` composing the planes; caption with fps; `LEONIDA_CAPTURE_DIR` screenshots (`capture.rs:170-185`). Tested by `run_tiny_present` |
+| 4 | Queue 35 ExecuteX, 34 Signal2X, 32 PresentX (`queue.rs:597-610,757-841`); the title's window (`host.rs` `title_window`, `window`; `victory-hle` `lifecycle.rs` `CreateWindowExA`) | 35 → PC 10, 34 → PC 14; 32 → `L\shims\xbox_window.cpp` on the Vulkan device: the title's own window (its `CreateWindowExA` fitted to the screen, `L\shims\title_window.cpp`) or one of the runtime's, a swapchain on the presenting queue, `XboxPresentation` composing the planes; caption with fps; `BOBSVI_CAPTURE_DIR` screenshots (`capture.rs:170-185`). Tested by `run_tiny_present` |
 | 5 | Device 78-81 frame clock (`frame.rs:1-130`) | VIctory's clock per device (S_FALSE time-outs, token on time-out, flips on consecutive ticks); `XboxPresentation` takes its tokens and does not pace (`use_device_frame_clock`) |
-| 5a | Display mode (`dxgi.rs:222-279`, output slot 21; upstream `apps/victory/src/native_1440p.rs`) | `L\shims\xbox_display.cpp`: the console adapter and output report `LEONIDA_DISPLAY_MODE` (default 3840x2160), which the title reads but does not size by; `L\src\display_profile.h` patches the executable's SDR mode, scanout reservation, scene scale and Settings viewport for `2560x1440` (and `LEONIDA_RENDER_SCALE`): 2560x1440 window and back buffers, measured (`docs/runtime_imports.md`). VIctory's FSR 4K presets (`fsr_preset.rs`, `fidelityfx.rs`) are not ported |
+| 5a | Display mode (`dxgi.rs:222-279`, output slot 21; upstream `apps/victory/src/native_1440p.rs`) | `L\shims\xbox_display.cpp`: the console adapter and output report `BOBSVI_DISPLAY_MODE` (default 3840x2160), which the title reads but does not size by; `L\src\display_profile.h` patches the executable's SDR mode, scanout reservation, scene scale and Settings viewport for `2560x1440` (and `BOBSVI_RENDER_SCALE`): 2560x1440 window and back buffers, measured (`docs/runtime_imports.md`). VIctory's FSR 4K presets (`fsr_preset.rs`, `fidelityfx.rs`) are not ported |
 | 6 | Lists from device slot 12 get the console layout (`list.rs:566`) | console list proxies (also as the console's List5/List6 IIDs); device 25/26/108 take the return buffer first; device 48 takes the console queue description |
-| 7 | List 139 ResetX, 80 DispatchX, 71/72 Write32/64, 73/74 WaitValue, 62 CopyMemory, 86 CopyResourceX, 148 AllocateUploadMemory (`list.rs:2059-2149`) | 139 → PC Reset, 80 → Dispatch, 86 → CopyResource; on title memory (`L\src\title_memory.h`): 62 → copies between the imports, 71/72 → WriteBufferImmediate (MARKER_OUT; flag 1 a timestamp query the GPU writes when it gets there, flag 2 the performance counter once the submission has run), 100 → DispatchMesh(x, 1, 1) (indirect dropped, as V does), 148 → the device's imported upload blocks, given back at reset; 73/74 cut the list as V's `cut` does (`L\src\vulkan_backend.h`, `execute_parts`): the queue runs the parts in order and holds each at its wait until the value is in memory (a 250 µs poller while one is held; PresentX forces them; `LEONIDA_VALUE_HOLD_MS`, default 1000, bounds a hold) |
+| 7 | List 139 ResetX, 80 DispatchX, 71/72 Write32/64, 73/74 WaitValue, 62 CopyMemory, 86 CopyResourceX, 148 AllocateUploadMemory (`list.rs:2059-2149`) | 139 → PC Reset, 80 → Dispatch, 86 → CopyResource; on title memory (`L\src\title_memory.h`): 62 → copies between the imports, 71/72 → WriteBufferImmediate (MARKER_OUT; flag 1 a timestamp query the GPU writes when it gets there, flag 2 the performance counter once the submission has run), 100 → DispatchMesh(x, 1, 1) (indirect dropped, as V does), 148 → the device's imported upload blocks, given back at reset; 73/74 cut the list as V's `cut` does (`L\src\vulkan_backend.h`, `execute_parts`): the queue runs the parts in order and holds each at its wait until the value is in memory (a 250 µs poller while one is held; PresentX forces them; `BOBSVI_VALUE_HOLD_MS`, default 1000, bounds a hold) |
 | 8 | Queries at slots 28-30 (`list.rs:2114-2117,1330-1345`) | → PC 52-54; 59 is the console marker (ignored); 27, 31, 56-58 and 60 are named by no source and refused |
-| 9 | ~60,000 PSOs in the first 20 s; device 86 CreatePipelineState with streams (`pipeline.rs:6-11`) | creation checks the description and returns; the pipeline is made on worker threads (`L\src\pipeline_queue.h`, `make.rs`), started by the first bind or, for one an earlier run bound, at creation (`early-pipelines.txt`); a bind waits `LEONIDA_PIPELINE_WAIT_MS` (500) per frame and kind; draws and dispatches without a made pipeline are dropped and counted; 86 → PC CreatePipelineState with the console's AS/MS numbers (23/24) made the PC's |
+| 9 | ~60,000 PSOs in the first 20 s; device 86 CreatePipelineState with streams (`pipeline.rs:6-11`) | creation checks the description and returns; the pipeline is made on worker threads (`L\src\pipeline_queue.h`, `make.rs`), started by the first bind or, for one an earlier run bound, at creation (`early-pipelines.txt`); a bind waits `BOBSVI_PIPELINE_WAIT_MS` (500) per frame and kind; draws and dispatches without a made pipeline are dropped and counted; 86 → PC CreatePipelineState with the console's AS/MS numbers (23/24) made the PC's |
 
 Menus and movies: sampler stride 16, views 32 (`descriptor.rs:1-7`; done:
 `L\shims\d3d12_com.h`, `descriptor_increment`); device 61 CreateSamplerX (done:
@@ -86,7 +86,7 @@ argument clamps (`indirect.rs`); GPU memory placement between 4 GiB and 2^40
    replay still compiles where it records (`VK_EXT_dynamic_rendering_unused_attachments`
    would remove them).
 4. Title memory: a GPU address is the title's CPU address. Import xmem graphics
-   memory with `VK_EXT_external_memory_host` (Leonida's `create_host_buffer`,
+   memory with `VK_EXT_external_memory_host` (BobsVI's `create_host_buffer`,
    `d3d12_vulkan_device.cpp:1974-2075`) as the default; keep copies only for
    memory that cannot be imported. Port xmem's address placement. Done on
    capture-replay devices (`L\src\title_memory.h` has the measurements: heap
@@ -112,7 +112,7 @@ tools or GPU):
 1. **Loop iteration cap** (stops GPU hangs): 128 pixel, 256 vertex/mesh, 4096
    compute, then discard/return (`VS\emit\lower.rs:328-335,11124-11173`,
    `15b0091e8`). Loops over unmirrored data that reads as zeros ran ~4 billion
-   times and lost the card. Leonida has no cap; its loops follow the whole wave,
+   times and lost the card. BobsVI has no cap; its loops follow the whole wave,
    so one counter per wave, and an early-exiting wave must not stall barrier
    rounds.
 2. **Rectangle lists** (topology 19) through a generated geometry shader
@@ -124,7 +124,7 @@ tools or GPU):
    `d3d12_rect_list_test` (RTX 4060 Ti).
 3. **Literal sampler compare**: the console writes `DEPTH_COMPARE_FUNC =
    LESS_EQUAL` into every static S#, so whether a sample compares is decided by
-   the instruction (`VS\emit\sampler.rs:13-15`, `2286e038c`). Leonida enables
+   the instruction (`VS\emit\sampler.rs:13-15`, `2286e038c`). BobsVI enables
    compare from the S# field (`runtime\src\gfx10_descriptors.h:534,609`), so a
    plain `image_sample` gets a compare sampler: undefined behaviour. Key literal
    samplers by (words, compare).
@@ -137,7 +137,7 @@ tools or GPU):
 5. **VS → PS linking by signature row**, not parameter number
    (`VS\native.rs:37-48,203-241`, `lower.rs:1090-1251`); run a census of the
    corpus first.
-6. **Per-program wave64 emulation** for speed on 32-lane GPUs: run Leonida's
+6. **Per-program wave64 emulation** for speed on 32-lane GPUs: run BobsVI's
    partition-invariance tiers (`tools\wave64_halves.py`) on compute and mesh
    too, emulate only tier C, add VIctory's exact idioms (`lower.rs:483-533,
    996-1017`, `VS\emit\own_bits.rs`). Done on `port/wave64-tiers`: design.md
@@ -149,7 +149,7 @@ tools or GPU):
 7. Compute implicit derivatives (both use LOD 0 today), cube `_d` LOD pin,
    waterfall collapse (measure first).
 
-Leonida is ahead on BVH node numerics, f16 rounding and named-level gathers.
+BobsVI is ahead on BVH node numerics, f16 rounding and named-level gathers.
 
 Runtime shader lookup (`runtime\src\shader_library.h`): key entries on the
 parts the translator reads (ISG1/OSG1/PSG1/PSV0) with an exact match first;
@@ -162,11 +162,11 @@ translate it.
 - `apps/victory/src/native_1440p.rs`, `fsr_preset.rs`: the title told a 1440p
   display with FSR at Quality: the display-mode lever (`port/present`).
 - `crates/victory-hle/src/modules/fidelityfx.rs` (+ `crates/victory-hle/tests/fidelityfx.rs`): the
-  title's `amd_fidelityfx_upscaler_xbox.dll` served on the host; Leonida's
+  title's `amd_fidelityfx_upscaler_xbox.dll` served on the host; BobsVI's
   shader stage translates only 18 of the 29 FidelityFX programs.
 - `crates/victory-gpu/src/texture/ahead.rs`, `texture/upload.rs`, `tiles.rs`,
   `resource/small.rs`: texture streaming ahead of use, tiled resources, small
-  resources; candidates for Leonida's texture step.
+  resources; candidates for BobsVI's texture step.
 - `crates/victory-gpu/src/pipeline/ray_tracing.rs`: ray-tracing pipelines.
 
 ## From VIctory `64bd58f5f`: NVIDIA settings
@@ -176,10 +176,10 @@ lighting resolve), `VICTORY_AMBIENT_FALLBACK=1` (supported material shaders get 
 lightweight diffuse ambient fill from their base colour, so unlit areas are not
 black) and `VICTORY_FSR_4K=0`; `--rt-static-bvh` traces only the prebuilt world
 structure. The ambient fill is a cheap stand-in for the missing ray-traced light
-worth porting to Leonida until ray tracing runs (see
+worth porting to BobsVI until ray tracing runs (see
 `victory/crates/victory-gpu/src/pipeline/ray_tracing.rs`).
 
-## Frame time: where Leonida can beat VIctory
+## Frame time: where BobsVI can beat VIctory
 
 VIctory's world frames cost 240-970 ms, mostly host copies of title memory
 (2,655 MB compared and 95 ms of waiting per frame in City), every submission

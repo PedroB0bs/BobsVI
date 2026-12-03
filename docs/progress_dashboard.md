@@ -5,8 +5,8 @@ what works, what changed since it last passed, and what blocks next. It runs loc
 into the repository.
 
 ```powershell
-python -I tools/progress_dashboard.py --out ..\leonida_progress --run-tests --github
-start ..\leonida_progress\progress.html
+python -I tools/progress_dashboard.py --out ..\bobsvi_progress --run-tests --github
+start ..\bobsvi_progress\progress.html
 ```
 
 `--out` must be outside the repository; the tool refuses a folder inside it, so its output can't be committed by accident.
@@ -19,10 +19,10 @@ the skipped status. Use `--junit` to add independent runs. A new file name for e
 from reusing an older report.
 
 ```powershell
-$report = Join-Path $env:TEMP ("leonida-ctest-{0}.xml" -f [guid]::NewGuid())
+$report = Join-Path $env:TEMP ("bobsvi-ctest-{0}.xml" -f [guid]::NewGuid())
 ctest --test-dir runtime/build -C RelWithDebInfo --output-on-failure --output-junit $report
 if (Test-Path -LiteralPath $report -PathType Leaf) {
-    python -I tools/progress_dashboard.py --out ..\leonida_progress --ctest-junit $report
+    python -I tools/progress_dashboard.py --out ..\bobsvi_progress --ctest-junit $report
 } else {
     throw "CTest did not produce a JUnit report (exit $LASTEXITCODE)."
 }
@@ -64,7 +64,7 @@ latest pull requests. Nothing is posted: every `gh` call is a read.
 Pass `--ci-branch` to inspect another branch while keeping the pull-request panels on `main`.
 
 ```powershell
-python -I tools/progress_dashboard.py --out ..\leonida_progress --github --ci-branch my-branch
+python -I tools/progress_dashboard.py --out ..\bobsvi_progress --github --ci-branch my-branch
 ```
 
 The CI panel selects the newest observed run of each workflow, including incomplete runs. An older pass cannot

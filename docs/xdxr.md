@@ -118,7 +118,7 @@ None of the 15 other DLLs in the package names the type or an offline builder.
 builder (`runtime/src/xdxr_build.*`), so the bundled DLL is not loaded and its 52 console programs are never created.
 Their pipeline compile (31.2 s for one of them on an RTX 4080, 59.5 s for all 52 on an RX 9070 XT, #7231/#7049) runs
 on the title's thread, longer than its ~30 s startup watchdog, so a cold first boot ends at the builder (boot stop 18).
-`LEONIDA_BVH_BUILDER=console` turns the shim off.
+`BOBSVI_BVH_BUILDER=console` turns the shim off.
 
 The executable's imports and call sites, measured statically on 1.0.2.1. The counts are `call [rip+disp32]`
 through the import table. For `Batched2X`, IDA finds 8 direct calls: 4 in each of two sibling functions with no

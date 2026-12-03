@@ -91,7 +91,7 @@ impl PsMap {
 
 /// The order `Sort-Object` gives names in (Windows PowerShell 5.1, the culture's comparison with case ignored):
 /// hyphens and apostrophes count for nothing, other punctuation comes before digits and digits before letters.
-/// `LEONIDA_A_B` sorts before `LEONIDA_A1` and `LEONIDA_AB` (checked against Sort-Object on 2026-12-02); a plain byte
+/// `BOBSVI_A_B` sorts before `BOBSVI_A1` and `BOBSVI_AB` (checked against Sort-Object on 2026-12-02); a plain byte
 /// order would put the underscore after every capital letter.
 pub fn culture_cmp(a: &str, b: &str) -> Ordering {
     fn weights(s: &str) -> Vec<(u8, u32)> {
@@ -169,21 +169,21 @@ mod tests {
     #[test]
     fn keys_ignore_case_and_keep_the_first_case() {
         let mut m = PsMap::new();
-        m.set("LEONIDA_RELAY", "2");
-        m.set("leonida_relay", "1");
+        m.set("BOBSVI_RELAY", "2");
+        m.set("bobsvi_relay", "1");
         assert_eq!(m.len(), 1);
-        assert_eq!(m.sorted(), vec![("LEONIDA_RELAY", "1")]);
-        assert!(m.contains("Leonida_Relay"));
-        m.remove("LEONIDA_relay");
+        assert_eq!(m.sorted(), vec![("BOBSVI_RELAY", "1")]);
+        assert!(m.contains("BobsVI_Relay"));
+        m.remove("BOBSVI_relay");
         assert!(m.is_empty());
     }
 
     #[test]
     fn sort_order_is_sort_objects() {
         // Sort-Object's output on this PC (pt-BR) for the same names.
-        let mut names = vec!["LEONIDA_AB", "LEONIDA_A_B", "LEONIDA_A1", "LEONIDA_a_c", "LEONIDA_A-Z", "LEONIDA_AZ", "LEONIDA_A.B", "LEONIDA_A"];
+        let mut names = vec!["BOBSVI_AB", "BOBSVI_A_B", "BOBSVI_A1", "BOBSVI_a_c", "BOBSVI_A-Z", "BOBSVI_AZ", "BOBSVI_A.B", "BOBSVI_A"];
         names.sort_by(|a, b| culture_cmp(a, b));
-        assert_eq!(names, vec!["LEONIDA_A", "LEONIDA_A.B", "LEONIDA_A_B", "LEONIDA_a_c", "LEONIDA_A1", "LEONIDA_AB", "LEONIDA_AZ", "LEONIDA_A-Z"]);
+        assert_eq!(names, vec!["BOBSVI_A", "BOBSVI_A.B", "BOBSVI_A_B", "BOBSVI_a_c", "BOBSVI_A1", "BOBSVI_AB", "BOBSVI_AZ", "BOBSVI_A-Z"]);
         let mut names = vec!["A-C", "AC", "A-B", "AB-", "AB"];
         names.sort_by(|a, b| culture_cmp(a, b));
         assert_eq!(names, vec!["AB", "AB-", "A-B", "AC", "A-C"]);

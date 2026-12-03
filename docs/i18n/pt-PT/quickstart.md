@@ -1,4 +1,4 @@
-# Leonida — Guia rápido (`pt-PT`)
+# BobsVI — Guia rápido (`pt-PT`)
 
 > [!NOTE]
 > A documentação em inglês ([`README.md`](../../../README.md), [`CONTRIBUTING.md`](../../../CONTRIBUTING.md) e
@@ -6,9 +6,9 @@
 > configuração e compilação (sincronizado com o commit `867d922f`). Para o estado diário do projeto, consulte o
 > [`README.md`](../../../README.md).
 
-## O que é o Leonida
+## O que é o BobsVI
 
-O Leonida é um projeto de recompilação estática do Grand Theft Auto VI (Xbox Series) para correr nativamente no
+O BobsVI é um projeto de recompilação estática do Grand Theft Auto VI (Xbox Series) para correr nativamente no
 Windows, construído **no seu PC a partir da sua própria cópia**. Os programas RDNA2 da consola são traduzidos para
 SPIR-V (Vulkan), os recursos são lidos diretamente do seu pacote e o software de sistema da consola é
 reimplementado em *shims*. Tudo isto acontece **no seu PC, com a sua própria cópia do jogo**.
@@ -68,7 +68,7 @@ O script procura a sua cópia do jogo em Downloads, Ambiente de Trabalho, Docume
 pasta pessoal e raiz de cada unidade, até dois níveis. Reconhece a versão por alguns tamanhos de ficheiro, sem
 ler nada de grande. Se encontrar mais do que uma cópia, pergunta qual usar; se não encontrar nenhuma, pede o
 caminho. Antes de começar, verifica os pré-requisitos e o espaço livre e apresenta tudo o que falta de uma vez.
-O resultado vai para `Documents\Leonida`. Uma compilação interrompida continua onde ficou.
+O resultado vai para `Documents\BobsVI`. Uma compilação interrompida continua onde ficou.
 
 ### Pelo terminal
 
@@ -77,7 +77,7 @@ python -I make_game.py --find                          # lista as cópias encont
 python -I make_game.py --pick                          # escolhe a pasta do jogo numa janela de diálogo
 python -I make_game.py --check                         # verifica a cópia sem compilar
 python -I make_game.py --check --full-check            # compara também o SHA-256 de cada ficheiro (lento)
-python -I make_game.py --game "D:\caminho\do\pacote" --out "D:\Games\Leonida" --work "E:\leonida-work"
+python -I make_game.py --game "D:\caminho\do\pacote" --out "D:\Games\BobsVI" --work "E:\bobsvi-work"
 python -I make_game.py --stages shaders,assets         # executa apenas as etapas escolhidas
 python -I make_game.py --game "D:\caminho\do\pacote" --wav   # descodifica também Opus para PCM WAV (grande)
 python -I make_game.py --wave64-emulate off            # auto (predefinição), on ou off; veja abaixo
@@ -135,8 +135,8 @@ python3 -I make_game.py --runtime-build ~/Downloads/runtime-windows
 Em ambos os casos, o script copia `gta6rt.exe` e `gta6rt_tls_host.dll` para `--out` e cria `gta6rt.sh`, que
 inicia o runtime com `wine` (ou com o Wine indicado por `WINE`). Use `<out>/gta6rt.sh --dry-run` para inspecionar
 as importações, `--init` para verificar callbacks TLS e inicialização de DLL, e `--run` para o arranque.
-Com `LEONIDA_D3D12=vulkan`, o runtime encontra os shaders em `<work>/shaders/spirv` através de `shader_path.txt`;
-`LEONIDA_SHADERS` permite escolher outra pasta. Consulte
+Com `BOBSVI_D3D12=vulkan`, o runtime encontra os shaders em `<work>/shaders/spirv` através de `shader_path.txt`;
+`BOBSVI_SHADERS` permite escolher outra pasta. Consulte
 [`docs/testing.md`](../../testing.md#the-windows-runtime-on-linux-under-wine-or-proton).
 
 ## Como funciona
@@ -164,7 +164,7 @@ está em [`docs/d3d12_vulkan.md`](../../d3d12_vulkan.md), os formatos de áudio 
   Siga uma das opções de `LLVM_MC` acima.
 - **Erro `D3D12_ROOT_SIGNATURE_DESC2` ao compilar o runtime**: atualize o Windows SDK para `10.0.26100` ou
   mais recente, apague a pasta de build e reconfigure.
-- **Falta de espaço na unidade `C:`**: passe `--work "D:\leonida-work"` ou use as etapas reduzidas
+- **Falta de espaço na unidade `C:`**: passe `--work "D:\bobsvi-work"` ou use as etapas reduzidas
   `--stages check,shaders,runtime`.
 
 ## Como contribuir e executar testes GPU

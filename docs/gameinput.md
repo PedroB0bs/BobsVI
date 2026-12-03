@@ -20,7 +20,7 @@ module, is unverified (see [VERIFY](#verify)).
 
 If `gameinput_host` binds to the host DLL but `GameInputCreate` fails, call `GameInputCreate` directly from the absolute
 `%WINDIR%\System32\GameInput.dll` path, outside the mapped path. A matching failure shows that the call can fail
-without Leonida's loader, but does not identify the underlying cause or rule out every concurrent loader issue. A
+without BobsVI's loader, but does not identify the underlying cause or rule out every concurrent loader issue. A
 failed call alone is not evidence that the GameInput service is absent or stopped. Once Windows loads the DLL, keep
 the host test failure visible; do not skip it.
 
@@ -31,15 +31,15 @@ SDL3 is available in one of these ways:
 
 - **Installed SDL3**, 3.2 or newer, found by `find_package(SDL3)`: set `SDL3_DIR` or `CMAKE_PREFIX_PATH`, for example
   `-DSDL3_DIR=C:/SDL3/cmake`. No flag is needed.
-- **`-DLEONIDA_SDL3_FETCH=ON`**: downloads the pinned release `SDL3-3.4.20.tar.gz` from SDL's GitHub releases once at
+- **`-DBOBSVI_SDL3_FETCH=ON`**: downloads the pinned release `SDL3-3.4.20.tar.gz` from SDL's GitHub releases once at
   configure time, checks its SHA-256, and builds it static with only the gamepad parts (no audio, video, GPU or
   render). That takes about a minute on the first build. `scripts/build_runtime.ps1 -FetchSdl3` passes it.
 - **A local copy of that tarball**: extract it and pass `-DFETCHCONTENT_SOURCE_DIR_SDL3=<path to SDL3-3.4.20>`; it is
   built the same way, without a download.
 
-Without any of these, or with `-DLEONIDA_SDL3=OFF`, configure prints a message and `gta6rt` is built without the SDL3
+Without any of these, or with `-DBOBSVI_SDL3=OFF`, configure prints a message and `gta6rt` is built without the SDL3
 shim. It links `runtime/shims/gameinput_no_sdl.cpp` instead, which still serves `GameInputCreate` (by name and as
-`gameinput.dll!#1`): with no devices, or with `LEONIDA_INPUT_SCRIPT` set with one scripted pad (see
+`gameinput.dll!#1`): with no devices, or with `BOBSVI_INPUT_SCRIPT` set with one scripted pad (see
 [Scripted input without SDL3](#scripted-input-without-sdl3)). `gameinput_test` and `gameinput_probe` are not built,
 and CTest lists `gameinput` and `gameinput_script` as not run (disabled) rather than failing; `gameinput_no_sdl` and
 `gameinput_no_sdl_script` run instead.
@@ -47,10 +47,10 @@ and CTest lists `gameinput` and `gameinput_script` as not run (disabled) rather 
 ### Scripted input without SDL3
 
 The Windows artifacts of CI and offline builds have no SDL3. Without a device, the title waits at its first "press A"
-prompt forever, so no headless or CI run could get past it. With `LEONIDA_INPUT_SCRIPT` set, such a build serves one
+prompt forever, so no headless or CI run could get past it. With `BOBSVI_INPUT_SCRIPT` set, such a build serves one
 scripted pad, driven by the script alone:
 
-- **The device:** an Xbox One gamepad named `Scripted pad (Leonida)`, connected from the first `GameInputCreate`. It
+- **The device:** an Xbox One gamepad named `Scripted pad (BobsVI)`, connected from the first `GameInputCreate`. It
   is reported by `RegisterDeviceCallback` enumeration (blocking on the caller's thread, async from a thread of the
   shim, or through `IGameInputDispatcher::Dispatch` once the title made a dispatcher) and found by `FindDeviceFromId`.
   It is already connected, so a callback registered without enumeration hears nothing.
@@ -61,26 +61,26 @@ scripted pad, driven by the script alone:
   it, and the readings are the same however often the title reads. The history keeps the last 64 readings.
 - **The timeline:** the same as with SDL3 (`runtime/shims/gameinput_script.h` holds the parser, the timeline and the
   log lines for both): seconds from the first `GameInputCreate`, each press held 300 ms (or its own `:hold`, see
-  `LEONIDA_INPUT_SCRIPT` below), then released.
+  `BOBSVI_INPUT_SCRIPT` below), then released.
 - **Not served:** reading callbacks, aggregate devices, rumble and every other device. Those slots answer `E_NOTIMPL`
   and log the slot once. Controllers and the [keyboard pad](#keyboard-pad) still need SDL3.
 
 The start of the run logs one line with the counts, and each press logs the same lines as with SDL3:
 
 ```text
-[rt] gameinput: served without SDL3: one scripted pad for LEONIDA_INPUT_SCRIPT (3 scripted press(es), 0 rejected); controllers and the keyboard pad need SDL3
+[rt] gameinput: served without SDL3: one scripted pad for BOBSVI_INPUT_SCRIPT (3 scripted press(es), 0 rejected); controllers and the keyboard pad need SDL3
 [rt] gameinput: scripted press of button 0 at 40.0 s
-[rt] gameinput: press a@40.0 (Scripted pad (Leonida))
+[rt] gameinput: press a@40.0 (Scripted pad (BobsVI))
 ```
 
 A press is logged at the next reading the title asks for, with the script's time of the press, so a press is logged
-once the title reads its pad again. `LEONIDA_INPUT_LOG=0` turns the `press` lines off. `LEONIDA_INPUT_TRACE=1`
+once the title reads its pad again. `BOBSVI_INPUT_LOG=0` turns the `press` lines off. `BOBSVI_INPUT_TRACE=1`
 (diagnostic, this shim only) logs what the title asks for: the first 128 `GetCurrentReading`, `GetNextReading` and
 `GetPreviousReading` calls, then every one that returns a pressed button and every 1000th, the device callbacks and
-`RegisterDeviceCallback` calls, and the first few calls of each reading method. Without `LEONIDA_INPUT_SCRIPT`, the shim serves no devices and answers `E_NOTIMPL` for
+`RegisterDeviceCallback` calls, and the first few calls of each reading method. Without `BOBSVI_INPUT_SCRIPT`, the shim serves no devices and answers `E_NOTIMPL` for
 every slot past `Release`, as before.
 
-`LEONIDA_INPUT_FILE=<path>` drives a run whose display takes no keyboard input (a headless session): every line
+`BOBSVI_INPUT_FILE=<path>` drives a run whose display takes no keyboard input (a headless session): every line
 appended to that file names one button of the script's table (`a`, `down`, ...) and becomes a press at once, held
 like a scripted one. The file is read again at most every 250 ms. It is for local runs only.
 
@@ -121,10 +121,10 @@ controller-button array (`GetControllerButtonState`, indexed in SDL's `SDL_Gamep
 ## Keyboard pad
 
 The title reads gamepads only, so keyboard input has to arrive as a gamepad. The shim attaches one SDL virtual
-gamepad named `Keyboard pad (Leonida)` and presses its buttons from the keyboard on every poll. It then goes
+gamepad named `Keyboard pad (BobsVI)` and presses its buttons from the keyboard on every poll. It then goes
 through the same path as a real pad: a device object, the next free player slot, readings, reading and device
 callbacks, and UI navigation derived from its buttons. It reports no rumble motors. It is on by default in the
-focused mode, so a player without a pad can still play; `LEONIDA_KEYBOARD_PAD=off` removes it.
+focused mode, so a player without a pad can still play; `BOBSVI_KEYBOARD_PAD=off` removes it.
 
 If SDL fails to attach or open the keyboard pad, the shim retries after one second while the pad is
 enabled. Only the first failure in a continuous series is logged; turning the pad off and back on retries immediately.
@@ -152,7 +152,7 @@ WASD pushes the left stick to full deflection. Opposite keys cancel (W+S is cent
 the round gate as a real stick reports it: about 0.707 on each axis, not 1.
 
 The right stick follows the mouse's movement, not the cursor's position. Each poll (2 ms with the background thread)
-the stick keeps 7/8 of its value and adds 1024 axis units (of 32767, times `LEONIDA_MOUSE_SENSITIVITY`) per count the mouse moved since the last poll,
+the stick keeps 7/8 of its value and adds 1024 axis units (of 32767, times `BOBSVI_MOUSE_SENSITIVITY`) per count the mouse moved since the last poll,
 clamped to full. Steady movement of 4 counts a poll (2000 a second) is full deflection; when the mouse stops, the
 stick falls back from full to exactly 0 in 67 polls (134 ms). Moving the mouse down pushes the stick down.
 
@@ -172,11 +172,11 @@ the window can still be dragged; it comes back once the button is released. The 
 owns the game's window, which is the title's, not the shim's.
 
 Keys are read with `GetAsyncKeyState`, which needs no window or message loop (SDL's keyboard is part of its video
-subsystem, which this build leaves out) and works under Wine. By default (or with `LEONIDA_KEYBOARD_PAD=1`), keys
+subsystem, which this build leaves out) and works under Wine. By default (or with `BOBSVI_KEYBOARD_PAD=1`), keys
 count only while a window of this process is in the foreground. Losing focus releases keyboard and mouse input.
 The cursor is read afresh on return so the right stick does not jump. Scripted presses run with or without focus
 for unattended runs.
-`LEONIDA_KEYBOARD_PAD=always` reads physical input whatever has focus; a console tool such as
+`BOBSVI_KEYBOARD_PAD=always` reads physical input whatever has focus; a console tool such as
   `gameinput_probe` needs it, because its console window belongs to the terminal, not to the tool.
 - Force feedback and haptics run through a fake haptic backend (`rt::gameinput::set_haptic_source`), because SDL's
   virtual joysticks report no haptics: the motor count, axes and effect flags a wheel reports, and a pad without SDL
@@ -184,17 +184,17 @@ for unattended runs.
   becoming `SDL_HAPTIC_CONSTANT` at the right level, not re-sent while unchanged, updated once when the parameters
   change; the effect's gain and the motor's device gain; a 50 Hz sine's period, phase, length and play count; a
   spring's coefficients, saturations, dead zone and centre; a finished effect reporting stopped; `Paused` stopping it;
-  `LEONIDA_RUMBLE=0` silencing it and the mute lifting; the SDL effect destroyed when the title releases it; and, on a
+  `BOBSVI_RUMBLE=0` silencing it and the mute lifting; the SDL effect destroyed when the title releases it; and, on a
   pad with trigger motors, the two haptic motors, `SetHapticMotorState`'s intensity, deadline, `playCount` 0 and null,
   and the trigger rumble sharing the one message.
 
-To try it by hand: `set LEONIDA_KEYBOARD_PAD=always`, then `gameinput_probe --seconds 20` and press keys.
+To try it by hand: `set BOBSVI_KEYBOARD_PAD=always`, then `gameinput_probe --seconds 20` and press keys.
 
 ## The keyboard-and-mouse pad of the D3D12 runtime
 
-The D3D12 runtime (`d3d12/`) has its own GameInput module (`d3d12/crates/leonida-hle/src/modules/gameinput.rs`)
+The D3D12 runtime (`d3d12/`) has its own GameInput module (`d3d12/crates/bobsvi-hle/src/modules/gameinput.rs`)
 with a stand-in pad made from the keyboard and mouse, present while no host pad is connected (or beside one, with
-`LEONIDA_ONE_PAD`, the default). Keys and mouse buttons count only while a window of the runtime has focus.
+`BOBSVI_ONE_PAD`, the default). Keys and mouse buttons count only while a window of the runtime has focus.
 
 ### Grand Theft Auto V's layout: one table on foot, one in a vehicle
 
@@ -250,7 +250,7 @@ while aiming) is not bound either: the pad has no button known for the next weap
 states (`GetAsyncKeyState`), which a wheel does not have; it would have to be counted from `WM_MOUSEWHEEL` in the
 window procedure of `lifecycle.rs`. The layout before had Z and V as the triggers, X as X, H as a second right stick
 click and Left Ctrl as a second left stick click; those went where GTA V has another meaning for the key.
-`LEONIDA_KBM=classic` brings the table of before back whole (`FALLBACK_BUTTONS`: W A S D and I J K L the sticks,
+`BOBSVI_KBM=classic` brings the table of before back whole (`FALLBACK_BUTTONS`: W A S D and I J K L the sticks,
 Space or Enter A, R or Backspace B, X, F or Y, Q and E the shoulders, Left Shift or Left Ctrl and C or H the stick
 clicks, Z or the right mouse button LT, V or the left mouse button RT, Esc Menu, Tab View).
 
@@ -268,22 +268,22 @@ table is in use (for whoever draws key prompts).
 
 **The hand-over** when the table changes: a key that is another pad input in the other table (W, S, the mouse buttons,
 Left Shift, Left Ctrl, Q, E, X, H) and is down at that moment gives nothing until it has been let go and pressed
-again, and no such key gives anything for 400 ms after the change (`LEONIDA_KBM_SETTLE_MS`, 0 to 3000). So the left
+again, and no such key gives anything for 400 ms after the change (`BOBSVI_KBM_SETTLE_MS`, 0 to 3000). So the left
 mouse button held on foot never becomes the accelerator and W held in a car never becomes a shot; the price is that W
 held while getting in has to be pressed again to drive off. Keys that are the same pad input in both tables (A, D,
 Space, F, ...) carry over as a real pad's button would. Unit-tested over every set of held keys in both directions
-(`cargo test -p leonida-hle gameinput`).
+(`cargo test -p bobsvi-hle gameinput`).
 
-**Who tells.** `d3d12/apps/leonida/src/player_context.rs` reads the title every 16 ms from a thread of its own
+**Who tells.** `d3d12/apps/bobsvi-runtime/src/player_context.rs` reads the title every 16 ms from a thread of its own
 (`ReadProcessMemory` on the own process: nothing is written and no title code is called, so it does not need
-`LEONIDA_GAME_ACTIONS=1`; without the game actions it looks the two globals up itself at start, two more passes over
+`BOBSVI_GAME_ACTIONS=1`; without the game actions it looks the two globals up itself at start, two more passes over
 the image's code, about 0.15 s together on the retail executable's 99.9 MB of code). It tells `Unknown` while there is no player ped, and a change counts after three equal reads. What
 says "in a vehicle" is, in this order:
 
-1. `LEONIDA_PED_VEHICLE_AT=0x<offset>`: a field of the player's ped that points at its vehicle and is null on foot.
+1. `BOBSVI_PED_VEHICLE_AT=0x<offset>`: a field of the player's ped that points at its vehicle and is null on foot.
    None is known (see below why there may be none), so this is unset by default.
-2. The title's own global of the player's vehicle (`Site::PlayerVehicle` in `leonida-loader/src/game_actions.rs`,
-   found by a pattern that is in the 1.0.2.1 executable once; `LEONIDA_PLAYER_VEHICLE_AT=0x<offset in the image>`
+2. The title's own global of the player's vehicle (`Site::PlayerVehicle` in `bobsvi-loader/src/game_actions.rs`,
+   found by a pattern that is in the 1.0.2.1 executable once; `BOBSVI_PLAYER_VEHICLE_AT=0x<offset in the image>`
    names another, `=off` turns it off). **Read from the code, not yet seen in the running title:**
    - The title keeps what belongs to a ped apart from the ped's entity, in tables looked up by the entity's id
      (`+9Ch`; a ped's id has `60000h` under the mask `3E0000h`, its index is the low 17 bits, and a 16-bit slot of
@@ -302,7 +302,7 @@ says "in a vehicle" is, in this order:
      vehicle that blows up, a cutscene), and when during getting in and out it changes compared with the title's own
      switch of its controls. The reader logs every change with its time, and warns when the ped moves at 12 m/s for
      a second while it says "on foot", or the vehicle is 60 m from the ped while it says "in a vehicle".
-3. `LEONIDA_KBM_SPEED=1`: the speed rule. From the ped's position (taken every 0.2 s): 12 m/s (43 km/h; a sprint is
+3. `BOBSVI_KBM_SPEED=1`: the speed rule. From the ped's position (taken every 0.2 s): 12 m/s (43 km/h; a sprint is
    about 7) or more for a second without a break is "in a vehicle", until 3 s have passed below that speed; a fall
    (more down than along) and a jump of the position (a teleport, a respawn) do not count. Its limits are why it is
    off unless asked for: it never says "on foot" (a car at a red light and a ped standing are the same to it), it
@@ -314,23 +314,23 @@ With none of the three the context stays unknown: the on-foot table, and Caps Lo
 
 | switch | effect |
 |---|---|
-| `LEONIDA_KBM=classic` | the single table of before; nothing reads the title |
-| `LEONIDA_KBM_DRIVE=on` / `off` / `auto` | forces the driving table on or off (a test; nothing reads the title and Caps Lock does nothing then); `auto` is the default |
-| `LEONIDA_KBM_SETTLE_MS=<ms>` | the pause after a change of table, 400 |
-| `LEONIDA_PED_VEHICLE_AT`, `LEONIDA_PLAYER_VEHICLE_AT`, `LEONIDA_KBM_SPEED` | what says "in a vehicle", above |
-| `LEONIDA_PED_DUMP=<folder>` | for measuring: F8 in the game's window, or a file named `dump` in that folder (its text is the label), writes the first 4000h bytes of the player's ped to `ped-<date>-<time>-<label>.bin`, the first 1000h of the vehicle the global names to `vehicle-...bin`, and a line to `index.txt` (time, addresses, the ped's id, position, speed, what was read). The folder must be outside the repository; the files are the title's memory and are never committed. |
+| `BOBSVI_KBM=classic` | the single table of before; nothing reads the title |
+| `BOBSVI_KBM_DRIVE=on` / `off` / `auto` | forces the driving table on or off (a test; nothing reads the title and Caps Lock does nothing then); `auto` is the default |
+| `BOBSVI_KBM_SETTLE_MS=<ms>` | the pause after a change of table, 400 |
+| `BOBSVI_PED_VEHICLE_AT`, `BOBSVI_PLAYER_VEHICLE_AT`, `BOBSVI_KBM_SPEED` | what says "in a vehicle", above |
+| `BOBSVI_PED_DUMP=<folder>` | for measuring: F8 in the game's window, or a file named `dump` in that folder (its text is the label), writes the first 4000h bytes of the player's ped to `ped-<date>-<time>-<label>.bin`, the first 1000h of the vehicle the global names to `vehicle-...bin`, and a line to `index.txt` (time, addresses, the ped's id, position, speed, what was read). The folder must be outside the repository; the files are the title's memory and are never committed. |
 
 The mouse buttons are not passed to the title while the F1 settings menu or the F4 trainer menu is open, and they
 never reach the title as keyboard keys.
 
 **Mouse look (D3D12 runtime).** The console title turns its camera with the right stick only; it does not read the
 mouse for that. A left click in the game window makes the window hold the mouse: the cursor is hidden and kept in the
-window, and the mouse's motion becomes a right-stick push (`MouseLook` in `d3d12/crates/leonida-hle/src/modules/
+window, and the mouse's motion becomes a right-stick push (`MouseLook` in `d3d12/crates/bobsvi-hle/src/modules/
 gameinput.rs`): its speed over the last 40 ms, a full push at 1600 pixels a second, lifted past a 0.24 dead zone with a
 0.6 power curve, merged with the pad's own stick. That click is not a shot; the mouse buttons reach the title as
 triggers only while the window holds the mouse. Esc (which also pauses), the F1 or F4 menu, or another window in front
-gives the mouse back. Settings: `LEONIDA_MOUSE_SENSITIVITY` (1, 0.1..10), `LEONIDA_MOUSE_INVERT_Y=1`,
-`LEONIDA_MOUSE_DEADZONE` (0.24), `LEONIDA_MOUSE_CURVE` (0.6), `LEONIDA_MOUSE_LOOK=0` (off: the old behaviour, buttons
+gives the mouse back. Settings: `BOBSVI_MOUSE_SENSITIVITY` (1, 0.1..10), `BOBSVI_MOUSE_INVERT_Y=1`,
+`BOBSVI_MOUSE_DEADZONE` (0.24), `BOBSVI_MOUSE_CURVE` (0.6), `BOBSVI_MOUSE_LOOK=0` (off: the old behaviour, buttons
 whenever the window has focus). Unit-tested (`mouse_look_turns_speed_into_a_stick_past_the_dead_zone`); the dead zone
 and curve are first guesses at the title's own stick response, not measured.
 
@@ -352,24 +352,24 @@ digital bit is ignored); L3/R3 the stick clicks; Options is Menu; Create (Share)
 the PS and mute buttons are not passed. Sticks are 0..255, centre 128. Rumble: the big motor of the title's
 `SetRumbleState` goes to the pad's left motor, the small one to its right (`rumble_report`; on Bluetooth the CRC is
 seeded with `0xA2`). Trigger effects and the lightbar are not driven. A Sony pad takes the first slot XInput leaves
-empty (all pads are one pad for the title anyway, `LEONIDA_ONE_PAD`).
+empty (all pads are one pad for the title anyway, `BOBSVI_ONE_PAD`).
 
 A pad that Steam Input or DS4Windows already shows through XInput is not read twice: when input comes on an XInput pad and
 on a readable Sony pad within 150 ms of each other, they are one controller for the next 10 s, and the Sony pad's own
 reading is left out of what the title sees. A Sony pad present but not openable (hidden by HidHide, held exclusively)
 counts the same way: input on XInput is then PlayStation input.
 
-**Active input.** `gameinput::active_family()` (`leonida-hle`, readable from any thread, lock-free) says which kind of
+**Active input.** `gameinput::active_family()` (`bobsvi-hle`, readable from any thread, lock-free) says which kind of
 device was used last: `Family::Xbox`, `Family::PlayStation` or `Family::KeyboardMouse`; `family_generation()` goes up by one
 with each change. It follows the rules of [Active input](#active-input) above (an edge counts, the first reading of a
 device is its baseline), with the keyboard and mouse as a third family (a key going down, or mouse look pushing the
 stick past 0.35). A switch is immediate: the first deliberate input of another family changes the answer, however long
-the one before was in use; only the change after that one waits, `LEONIDA_PROMPTS_SWITCH_MS` = 300 ms from the switch,
+the one before was in use; only the change after that one waits, `BOBSVI_PROMPTS_SWITCH_MS` = 300 ms from the switch,
 so two devices used at once change it at most about three times a second. Before the first input it is what is
 connected when the runtime first looks: PlayStation with a Sony pad, Xbox with any other pad, the keyboard and mouse
-with no pad at all (a wireless pad still asleep counts as none: `LEONIDA_PROMPTS=xbox` is the way round it). One line
+with no pad at all (a wireless pad still asleep counts as none: `BOBSVI_PROMPTS=xbox` is the way round it). One line
 is logged on each change (`input in use: PlayStation (Sony pad input)`).
-`LEONIDA_PROMPTS=xbox|playstation|keyboard|auto` forces it. The button prompts follow it at the title's one read of its
+`BOBSVI_PROMPTS=xbox|playstation|keyboard|auto` forces it. The button prompts follow it at the title's one read of its
 glyph movie: see [prompt_glyphs.md](prompt_glyphs.md). Unit-tested on hand-made report bytes and the family rules; not
 run against a real pad yet.
 
@@ -381,7 +381,7 @@ every pad that has rumble. The two trigger motors depend on the pad:
 - Xbox One and Series pads (and anything else SDL reports trigger rumble for): `SDL_RumbleGamepadTriggers`, the same
   impulse triggers as on console.
 - DualSense: the trigger level becomes an adaptive-trigger effect sent with `SDL_SendGamepadEffect`, chosen by
-  `LEONIDA_DS_TRIGGERS`.
+  `BOBSVI_DS_TRIGGERS`.
 - Others (DualShock 4, Switch Pro): the trigger levels are dropped and the device reports no trigger motors.
 
 **This is an approximation.** The Xbox title only sends an impulse-trigger vibration level per frame. The PS5 version
@@ -394,9 +394,9 @@ format `test/testcontroller.c` uses): byte 0 holds the valid flags `0x04 | 0x08`
 bytes 10-20 the right trigger effect and bytes 21-31 the left one. The effect modes are the three SDL's test program
 uses:
 
-| `LEONIDA_DS_TRIGGERS` | level 0 | level > 0 |
+| `BOBSVI_DS_TRIGGERS` | level 0 | level > 0 |
 |---|---|---|
-| `rumble` (default) | `05` (effect off) | `06 <freq> <level*255> 00`: vibration at `LEONIDA_DS_TRIGGER_FREQ` Hz from the start of the pull |
+| `rumble` (default) | `05` (effect off) | `06 <freq> <level*255> 00`: vibration at `BOBSVI_DS_TRIGGER_FREQ` Hz from the start of the pull |
 | `resistance` | `05` | `01 00 <level*255>`: constant resistance over the whole pull |
 | `off` | nothing is sent; the triggers stay as they are | |
 
@@ -410,7 +410,7 @@ places:
 | GameInput | comes from | the shim reports |
 |---|---|---|
 | `forceFeedbackMotorCount`, `forceFeedbackMotorInfo` | SDL opened the pad's joystick as a haptic device (`SDL_OpenHapticFromJoystick`), which it does for a wheel or a stick, never for a gamepad | one motor at index 0: `supportedAxes` LinearX, `maxSimultaneousEffects` SDL's limit, and one flag per effect kind from SDL's feature bits |
-| `hapticFeedbackMotorCount`, `hapticFeedbackMotorInfo` | the trigger motors the pad already has for rumble: Xbox impulse triggers, or a DualSense with `LEONIDA_DS_TRIGGERS` on | two motors, left and right trigger, one waveform each |
+| `hapticFeedbackMotorCount`, `hapticFeedbackMotorInfo` | the trigger motors the pad already has for rumble: Xbox impulse triggers, or a DualSense with `BOBSVI_DS_TRIGGERS` on | two motors, left and right trigger, one waveform each |
 
 A pad with neither keeps the answer the shim gave before this existed: no force-feedback or haptic motors,
 `CreateForceFeedbackEffect` `E_INVALIDARG`, `IsForceFeedbackMotorPoweredOn` false, `SetHapticMotorState` `E_INVALIDARG`.
@@ -443,7 +443,7 @@ the effect plays at its own magnitude rather than at gain 0.
 - A new effect starts `GameInputFeedbackRunning`: `CreateForceFeedbackEffect` already carried its parameters, and the
 documented use — create once, `SetParams` per frame — never reaches `SetState`. `GameInputFeedbackPaused` stops the
 SDL effect, because SDL pauses the device where GameInput pauses one effect.
-- `LEONIDA_RUMBLE=0` stops every effect, like every other output path.
+- `BOBSVI_RUMBLE=0` stops every effect, like every other output path.
 - The kind is checked against the motor's flags when the effect is created, so a kind the pad does not list is
 `E_INVALIDARG`. SDL is not asked there — that is a title call — so if SDL still refuses an effect the poll thread sends
 nothing for it rather than guessing.
@@ -493,7 +493,7 @@ sensors are enabled when the pad is opened, at SDL's requested rate, and every p
 The title is told that every pad is an Xbox One pad, so it cannot know what the player is holding. The shim keeps
 that record itself, for the runtime's own use, such as button prompt glyphs that follow the device in use:
 `rt::gameinput::active_input()` returns the family of the device used last, a generation that goes up by one with each
-change, and whether `LEONIDA_PROMPTS` forced it. It needs no lock and can be read from any thread, every frame.
+change, and whether `BOBSVI_PROMPTS` forced it. It needs no lock and can be read from any thread, every frame.
 
 | SDL gamepad type | family |
 |---|---|
@@ -513,31 +513,31 @@ SDL takes the type from the pad's vendor and product id. Only deliberate input c
   jitter of a count or two does not;
 - a pad's first reading after it connects is its baseline, so connecting a pad with a button held, or with a worn
   stick resting past the radius, changes nothing;
-- after a change, the next one waits `LEONIDA_PROMPTS_SWITCH_MS` (300 ms by default). Input from another family inside
+- after a change, the next one waits `BOBSVI_PROMPTS_SWITCH_MS` (300 ms by default). Input from another family inside
   that time is ignored, not queued, so two devices used at once cannot make the answer flicker;
 - input from a second device of the family already in use changes nothing.
 
 Before the first deliberate input the answer is Xbox. Each change logs one line, for example
-`input in use: PlayStation 5 (DualSense Wireless Controller, button press)`. `LEONIDA_PROMPTS` forces a family (a
+`input in use: PlayStation 5 (DualSense Wireless Controller, button press)`. `BOBSVI_PROMPTS` forces a family (a
 line is logged when it takes effect); tracking goes on underneath, so clearing it returns at once to the device in use.
 
 ## Environment variables
 
 | variable | default | effect |
 |---|---|---|
-| `LEONIDA_DS_TRIGGERS` | `rumble` | DualSense trigger effects: `off`, `rumble` or `resistance` (above) |
-| `LEONIDA_DS_TRIGGER_GAIN` | `1` | scales the trigger level before it becomes an effect, 0..4 |
-| `LEONIDA_DS_TRIGGER_FREQ` | `30` | vibration frequency of the `rumble` mode, 1..255 |
-| `LEONIDA_DS_LIGHTBAR` | unset | `RRGGBB` (hex) sets the DualSense/DualShock 4 lightbar when the pad connects; `off` turns it dark; unset keeps SDL's player colour |
-| `LEONIDA_RUMBLE` | `1` | `0` turns all rumble, trigger and force-feedback output off |
-| `LEONIDA_PROMPTS` | `auto` | forces the [active input](#active-input) family: `xbox`, `playstation` (or `ps5`), `ps4`, `ps3`, `nintendo` or `keyboard`; `auto` follows the devices |
-| `LEONIDA_PROMPTS_SWITCH_MS` | `300` | shortest time between two changes of the active input family, 0..2000 ms |
-| `LEONIDA_PROMPTS_LIVE` | `1` | `0` (or `off`) serves one family's glyph movie at the title's read instead of the live one that follows a switch during play ([prompt_glyphs.md](prompt_glyphs.md#following-a-device-switch-during-play)) |
-| `LEONIDA_PROMPTS_PAD` | `auto` (connected pad, else `playstation`) | the pad half of the live movie when the keyboard is in use at the title's read: unset or `auto` keeps the keyboard movie alone when an Xbox pad is connected (with no Sony pad present or mirrored) and otherwise serves `ps_live_prompt_glyphs.gfx`; `xbox` always keeps the keyboard movie and `playstation` forces the PlayStation+keyboard live movie |
-| `LEONIDA_GAMEINPUT_THREAD` | `1` | `0` stops the background poll thread; only `rt::gameinput::poll()` then reads the pads (tests) |
-| `LEONIDA_KEYBOARD_PAD` | `1` | the [keyboard pad](#keyboard-pad), read while this process has focus; `always` reads keys whatever has focus; `off` removes it |
-| `LEONIDA_INPUT_SCRIPT` | unset | Comma-separated `button@seconds` entries, e.g. `a@2,a@4,start@6`. With SDL3 they drive the keyboard pad (on unless `LEONIDA_KEYBOARD_PAD=off`); without SDL3 they drive [one scripted pad](#scripted-input-without-sdl3), the only device. The first pad update (without SDL3, the first `GameInputCreate`) reads the script once at startup and starts the clock. `reload_config()` does not reread it. Each press lasts 300 ms, or `hold` seconds when the entry is `button@seconds:hold` (more than 0, at most 600). With SDL3 a press then stays down until the title has read the pads six times since it began, but never past 5 s from its start (or its hold, if longer). A title reads its pad once a frame, so at a few seconds a frame a 300 ms press can fall between two reads and never arrive: on the retail title's "Couldn't autosave" prompt, three 300 ms `b` presses did nothing, while 120 presses 0.5 s apart got through; one `b@1100:3` replaces them. Buttons are `a b x y start back lb rb up down left right`. Spaces around entries are allowed. Empty entries, unknown buttons, invalid times (including negative or non-finite values) and invalid holds (0 or less, more than 600, not a number) are counted and ignored. |
-| `LEONIDA_MOUSE_SENSITIVITY` | `1` | scales how far the mouse moves the keyboard pad's right stick, 0.1..10 |
+| `BOBSVI_DS_TRIGGERS` | `rumble` | DualSense trigger effects: `off`, `rumble` or `resistance` (above) |
+| `BOBSVI_DS_TRIGGER_GAIN` | `1` | scales the trigger level before it becomes an effect, 0..4 |
+| `BOBSVI_DS_TRIGGER_FREQ` | `30` | vibration frequency of the `rumble` mode, 1..255 |
+| `BOBSVI_DS_LIGHTBAR` | unset | `RRGGBB` (hex) sets the DualSense/DualShock 4 lightbar when the pad connects; `off` turns it dark; unset keeps SDL's player colour |
+| `BOBSVI_RUMBLE` | `1` | `0` turns all rumble, trigger and force-feedback output off |
+| `BOBSVI_PROMPTS` | `auto` | forces the [active input](#active-input) family: `xbox`, `playstation` (or `ps5`), `ps4`, `ps3`, `nintendo` or `keyboard`; `auto` follows the devices |
+| `BOBSVI_PROMPTS_SWITCH_MS` | `300` | shortest time between two changes of the active input family, 0..2000 ms |
+| `BOBSVI_PROMPTS_LIVE` | `1` | `0` (or `off`) serves one family's glyph movie at the title's read instead of the live one that follows a switch during play ([prompt_glyphs.md](prompt_glyphs.md#following-a-device-switch-during-play)) |
+| `BOBSVI_PROMPTS_PAD` | `auto` (connected pad, else `playstation`) | the pad half of the live movie when the keyboard is in use at the title's read: unset or `auto` keeps the keyboard movie alone when an Xbox pad is connected (with no Sony pad present or mirrored) and otherwise serves `ps_live_prompt_glyphs.gfx`; `xbox` always keeps the keyboard movie and `playstation` forces the PlayStation+keyboard live movie |
+| `BOBSVI_GAMEINPUT_THREAD` | `1` | `0` stops the background poll thread; only `rt::gameinput::poll()` then reads the pads (tests) |
+| `BOBSVI_KEYBOARD_PAD` | `1` | the [keyboard pad](#keyboard-pad), read while this process has focus; `always` reads keys whatever has focus; `off` removes it |
+| `BOBSVI_INPUT_SCRIPT` | unset | Comma-separated `button@seconds` entries, e.g. `a@2,a@4,start@6`. With SDL3 they drive the keyboard pad (on unless `BOBSVI_KEYBOARD_PAD=off`); without SDL3 they drive [one scripted pad](#scripted-input-without-sdl3), the only device. The first pad update (without SDL3, the first `GameInputCreate`) reads the script once at startup and starts the clock. `reload_config()` does not reread it. Each press lasts 300 ms, or `hold` seconds when the entry is `button@seconds:hold` (more than 0, at most 600). With SDL3 a press then stays down until the title has read the pads six times since it began, but never past 5 s from its start (or its hold, if longer). A title reads its pad once a frame, so at a few seconds a frame a 300 ms press can fall between two reads and never arrive: on the retail title's "Couldn't autosave" prompt, three 300 ms `b` presses did nothing, while 120 presses 0.5 s apart got through; one `b@1100:3` replaces them. Buttons are `a b x y start back lb rb up down left right`. Spaces around entries are allowed. Empty entries, unknown buttons, invalid times (including negative or non-finite values) and invalid holds (0 or less, more than 600, not a number) are counted and ignored. |
+| `BOBSVI_MOUSE_SENSITIVITY` | `1` | scales how far the mouse moves the keyboard pad's right stick, 0.1..10 |
 
 SDL's own hints (`SDL_JOYSTICK_*`, see SDL's `SDL_hints.h`) also apply, for example `SDL_JOYSTICK_HIDAPI_PS5=0` to
 leave a DualSense to the generic driver, or `SDL_GAMECONTROLLERCONFIG` to add a mapping for an unknown pad.
@@ -668,7 +668,7 @@ the serial or path and the order; for pads already connected at start, that orde
 
 ## ABI
 
-`runtime/shims/gameinput_abi.h` declares the v0 GameInput API as Leonida's own code: the interfaces in vtable order,
+`runtime/shims/gameinput_abi.h` declares the v0 GameInput API as BobsVI's own code: the interfaces in vtable order,
 the enums the shim uses and the structs it has to lay out. It was written against Microsoft's public v0 header (the
 GDK version, also published as the `Microsoft.GameInput` NuGet package 0.2303.22621.3038). The header is not in the
 repository. Its struct offsets were checked by compiling both side by side with `offsetof` asserts for every field the
@@ -695,11 +695,11 @@ rests on a transcription rather than on a side-by-side compile.
   its own clock. `gameinput_test` runs them on a DualSense, a DualShock 4 (Sony `054c:09cc`), an Xbox pad and the
   keyboard pad: no change when pads connect (one with a button held) or a held button is let go, each family by a
   button, the touchpad, a trigger or a stick, stick drift and a one-count mouse jitter ignored, a real mouse movement
-  counted, the 300 ms window on the real clock, and `LEONIDA_PROMPTS` forcing, changing, ignoring an unknown value
+  counted, the 300 ms window on the real clock, and `BOBSVI_PROMPTS` forcing, changing, ignoring an unknown value
   and clearing.
 - `gameinput_no_sdl_test` (CTest, only in a build without SDL3, no controller): `gameinput_no_sdl` checks the
   identity-only object (both names served, `AddRef`/`Release`, `E_NOTIMPL` without touching the out-parameter).
-  `gameinput_no_sdl_script` sets `LEONIDA_INPUT_SCRIPT` with overlapping presses, a mixed-case name, `rsup` and three
+  `gameinput_no_sdl_script` sets `BOBSVI_INPUT_SCRIPT` with overlapping presses, a mixed-case name, `rsup` and three
   rejected entries, puts the shim on a fake clock and checks the scripted pad: blocking, async and dispatcher
   enumeration (and none without enumeration, for another status or another kind), the device info, `FindDeviceFromId`,
   the buttons, UI navigation and right stick read at chosen times (held for 0.3 s, a later press of the same button
@@ -711,7 +711,7 @@ rests on a transcription rather than on a side-by-side compile.
   trigger and UI-navigation mapping, reading callbacks and sequence numbers, the reading history (a button and trigger
   tapped between two shim polls, both directions, two pads interleaved and filtered by device, ageing out, held readings, unplug and
   replug), the guide button, motor and trigger
-  rumble as SDL receives them, the DualSense effect bytes in each `LEONIDA_DS_TRIGGERS` mode, the lightbar, a
+  rumble as SDL receives them, the DualSense effect bytes in each `BOBSVI_DS_TRIGGERS` mode, the lightbar, a
   dispatcher and its quota, async and blocking enumeration, unregistering, unplugging and replugging, and three identical pads
   (an id each, `FindDeviceFromId` and device-filtered readings per pad, replugging one, two and all three, and the
   first twin's id equal to the single-pad id). Motion runs on a virtual pad with sensors (`nsensors` in the
@@ -742,7 +742,7 @@ each of the 14 gamepad buttons set the one bit of the name [Mapping](#mapping) g
 as `A`, `B`, `X` and `Y`, the d-pad, L1/R1, L3/R3, Create as `View` and Options as `Menu`. Both triggers reached
 1.00 and both sticks -1.00 and +1.00 on each axis. At rest the accelerometer read about 0.5 on one axis and the gyro
 0.0; shaking the pad by hand reached 1.00 on the accelerometer. With `--rumble` (the default `rumble` trigger mode)
-and `LEONIDA_DS_LIGHTBAR=00ff00`, the person holding the pad reported the motors, the trigger effects and the lightbar
+and `BOBSVI_DS_LIGHTBAR=00ff00`, the person holding the pad reported the motors, the trigger effects and the lightbar
 as working; nothing measured them, and the `resistance` mode was not tried.
     size, the item calls, `E_INVALIDARG` / `E_FAIL` / `E_NOTIMPL`, the HID device closing on unplug, and a held
     reading's `GetRawReport` waiting while a reconnect rebuilds the report tables.
@@ -778,7 +778,7 @@ These need the game executable or a test on hardware:
 - **Device family**: every pad is reported as `GameInputFamilyXboxOne`; a title that filters on family sees only
   that.
 - **Active input behind Steam Input**: when Steam turns a PlayStation pad into a virtual Xbox pad, SDL may report the
-  virtual one's type, and the active input then says Xbox; `LEONIDA_PROMPTS` is the way round it until that is
+  virtual one's type, and the active input then says Xbox; `BOBSVI_PROMPTS` is the way round it until that is
   checked on a real setup.
 - **Identical pads at start**: twins are numbered in the order the shim opens them. For pads already connected when
   it starts, that is SDL's enumeration order, not measured on Windows for identical pads; if it varies between runs,

@@ -9,8 +9,8 @@
 //! - `get_d3d12`: `bobsvi get-d3d12` (d3d12\Get-D3D12.cmd): the Agility SDK into d3d12\target\diag\D3D12\.
 //! - `glyphs`: `bobsvi glyphs --game <folder of the title's exe> [--pc-glyphs <dir>]`. `bobsvi play` calls it before
 //!   every start, with those arguments, on a thread of its own in this process, and waits two minutes at most. By then
-//!   the start's environment is set on this process, so it reads LEONIDA_PC_GLYPHS, LEONIDA_PS_GLYPHS and
-//!   LEONIDA_PS_LIVE_GLYPHS from `std::env`. It never calls `std::process::exit`: the game is started after it returns.
+//!   the start's environment is set on this process, so it reads BOBSVI_PC_GLYPHS, BOBSVI_PS_GLYPHS and
+//!   BOBSVI_PS_LIVE_GLYPHS from `std::env`. It never calls `std::process::exit`: the game is started after it returns.
 //!
 //! Both crates find the repository above this program (d3d12\target\<profile>\bobsvi.exe), as `repo` is found.
 

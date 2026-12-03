@@ -151,8 +151,8 @@ shim beyond the size check it already does. The last one is behaviour the first 
   something else, with no error). A full queue submits the held entries too, since the title cannot call `Submit`
   while it waits in an enqueue, and so does `Close`. The idea is from VIctory (`Marvisak/VIctory` `eddde73`, also
   in `fxceless/victory-fork` `79cfdd9`); the queue here keeps its order, so entries behind a held read wait with
-  it. `LEONIDA_DSTORAGE_HOLD_PAGES=0` restores the automatic submit of everything. A hold ends after
-  `LEONIDA_DSTORAGE_HOLD_MS` milliseconds without a `Submit` (2000 unless set): the held entries are submitted with
+  it. `BOBSVI_DSTORAGE_HOLD_PAGES=0` restores the automatic submit of everything. A hold ends after
+  `BOBSVI_DSTORAGE_HOLD_MS` milliseconds without a `Submit` (2000 unless set): the held entries are submitted with
   their page lists as they are, as a timed release, so a path that never calls `Submit` cannot stall for good. `0`
   is no time limit (a hold of five seconds is then logged once). The `[rt] ds-hold` line counts automatic submits,
   reads held, full-queue and timed releases, and destination lists that named page 0 when written (`event=`, at
@@ -231,12 +231,12 @@ shim beyond the size check it already does. The last one is behaviour the first 
   and each request releases the final buffer at retirement. A valid request larger than the window runs
   alone, bounded by the ABI maximum of two 1 GiB payloads. Raw buffer reads use no private staging.
   With tracing enabled, `ds-staging` reports the process peak reservation and return to zero. The figure
-  excludes title destinations, allocator overhead and fixed decoder stacks. `LEONIDA_DSTORAGE_WORKERS=1`
+  excludes title destinations, allocator overhead and fixed decoder stacks. `BOBSVI_DSTORAGE_WORKERS=1`
   restores serial execution.
-  Inflate expands LZ matches in bulk and batches Adler-32 reductions. `LEONIDA_DSTORAGE_FAST_INFLATE=0`
+  Inflate expands LZ matches in bulk and batches Adler-32 reductions. `BOBSVI_DSTORAGE_FAST_INFLATE=0`
   selects the original bytewise path. BCPack indexes the entropy model by the high slot byte.
-  `LEONIDA_DSTORAGE_FAST_BCPACK=0` selects the scalar bucket search.
-- With `LEONIDA_DSTORAGE_TRACE=1`, `tools/dstorage_census.py <trace>` totals retirements, errors and bytes
+  `BOBSVI_DSTORAGE_FAST_BCPACK=0` selects the scalar bucket search.
+- With `BOBSVI_DSTORAGE_TRACE=1`, `tools/dstorage_census.py <trace>` totals retirements, errors and bytes
   by shape, plus microseconds spent reading, inflating, decoding BC blocks, unshuffling, publishing and
   notifying. `--from-file story000` starts the measurement at the first story archive request and counts
   every subsequent retirement across queues. Stage times can overlap. Each failure reports its process-wide count
@@ -252,17 +252,17 @@ shim beyond the size check it already does. The last one is behaviour the first 
   blocks whose endpoint or index predictor chain starts at a history entry the profile does not know. They
   are rebuilt from the bits the profile has, so their colours can be wrong, and each such request is logged
   (`[rt] dstorage: BC7 request approximated N of M blocks ...`; the first eight, then at powers of two).
-  `LEONIDA_DSTORAGE_LOST_DIVISOR=N` sets the divisor; 1024 is the reference decoder's limit
+  `BOBSVI_DSTORAGE_LOST_DIVISOR=N` sets the divisor; 1024 is the reference decoder's limit
   (`_loose_limit` in `tools/bcpack.py`), which refused such requests outright and left the whole destination
   untouched. On the 1.0.2.1 package two BC7 requests in `data/ttdb/props/octa_imposters.ttpf` failed at every
   boot this way (one unknown endpoint entry each, 5 of 1,536 and 15 of 768 blocks lost with a locally built
   profile); with the default they are published. Inconsistent blocks (anchor or p-bit) keep the 1-in-1,024
-  limit, and strict mode (`LEONIDA_DSTORAGE_FITTED=0`) refuses any lost block as before.
+  limit, and strict mode (`BOBSVI_DSTORAGE_FITTED=0`) refuses any lost block as before.
   The runtime accepts the reference's fitted BC1/3/4/5 predictors for streamed art.
-  `LEONIDA_DSTORAGE_FITTED=0` requires confirmed entries. Fitted blocks can differ from console output.
+  `BOBSVI_DSTORAGE_FITTED=0` requires confirmed entries. Fitted blocks can differ from console output.
   The runtime stage of `make_game.py` generates `<work>/shaders/bcpack/history.bcph` locally.
-  The loader finds it relative to the shader folder selected by `LEONIDA_SHADERS` or the packaged
-  `shader_path.txt`. `LEONIDA_DSTORAGE_HISTORY` overrides the path; a value of `0` disables external history.
+  The loader finds it relative to the shader folder selected by `BOBSVI_SHADERS` or the packaged
+  `shader_path.txt`. `BOBSVI_DSTORAGE_HISTORY` overrides the path; a value of `0` disables external history.
   The load diagnostic reports BC6H row coverage and BC7 endpoint/index field coverage. Standalone generation:
 
   ```sh
@@ -295,9 +295,9 @@ shim beyond the size check it already does. The last one is behaviour the first 
   xmem's map lock through the transfer. A successful scatter notifies the texture refill tracker at
   each mapped VA. Ordinary GPU alias destinations use the paired CPU view. Raw file writes into title
   memory go through the shared kernel-write helper, which pins each kernel write, commits first-touch pages
-  on an access error and retries once. The superseded `LEONIDA_DSTORAGE_PIN_FILE_READS` switch is retired.
-- `LEONIDA_DSTORAGE_EXTENDED=0` restores the old refusal for page lists, BCPack and nonzero swizzle.
-  `LEONIDA_DSTORAGE_TRACE=1` logs each retired request, worker timestamp, options, source file/range, sizes, destination,
+  on an access error and retries once. The superseded `BOBSVI_DSTORAGE_PIN_FILE_READS` switch is retired.
+- `BOBSVI_DSTORAGE_EXTENDED=0` restores the old refusal for page lists, BCPack and nonzero swizzle.
+  `BOBSVI_DSTORAGE_TRACE=1` logs each retired request, worker timestamp, options, source file/range, sizes, destination,
   cancellation and HRESULT. Queue pointers connect those lines to status slots, fences and events.
   Failures always log the full request. An access violation also records the CPU mapping and protection.
   With startup tracing enabled, `dstorage_failure` events share its clock with title exceptions.
@@ -331,7 +331,7 @@ a decode crossing two reversed pages, both CPU refill ranges, gather, and event/
 |---|---|---|
 | [GDK DStorage reference](https://learn.microsoft.com/en-us/gaming/gdk/docs/reference/system/dstorage/dstorage_members) and its function, interface, structure and enumeration pages | Names, method signatures, structure members, enum values, requirements rows | [Microsoft Learn Terms of Use](https://learn.microsoft.com/en-us/legal/termsofuse); facts paraphrased, no text copied |
 | [DirectStorage overview (GDK)](https://learn.microsoft.com/en-us/gaming/gdk/docs/features/console/storage/directstorage/directstorage-overview) | Queue, auto-submit, cancellation, notification order, file sharing, decode order | Same terms; paraphrased |
-| `dstorage.h`, `dstorageerr.h` in the public `Microsoft.Direct3D.DirectStorage` 1.3.0 NuGet package | PC method order, interface ids (to refuse them), capacity and name-length constants, `E_DSTORAGE_*` values | Read for facts only; not vendored. `runtime/shims/dstorage_xs_abi.h` is Leonida's own declaration |
+| `dstorage.h`, `dstorageerr.h` in the public `Microsoft.Direct3D.DirectStorage` 1.3.0 NuGet package | PC method order, interface ids (to refuse them), capacity and name-length constants, `E_DSTORAGE_*` values | Read for facts only; not vendored. `runtime/shims/dstorage_xs_abi.h` is BobsVI's own declaration |
 | [DirectStorage constants](https://learn.microsoft.com/en-us/windows/win32/dstorage/dstorage-constants) (Win32 reference) | `E_DSTORAGE_DECOMPRESSION_ERROR` = `0x89240030`; `E_DSTORAGE_INVALID_DESTINATION_SIZE`: equal to the length without decompression, larger with it; `E_DSTORAGE_INVALID_FILE_OFFSET` is the offset invalid for a decompression mode | [Microsoft Learn Terms of Use](https://learn.microsoft.com/en-us/legal/termsofuse); paraphrased |
 | [`direct-storage` crate](https://docs.rs/direct-storage/0.5.1/src/direct_storage/bindings.rs.html) 0.5.1 (bindings generated by `windows-bindgen` from the DirectStorage headers; 0.2.0's `errors.rs` has the same values) | `E_DSTORAGE_ZLIB_BAD_HEADER` `0x89240031`, `E_DSTORAGE_ZLIB_BAD_DATA` `0x89240032`, `E_DSTORAGE_ZLIB_PARITY_FAIL` `0x89240033` (names and values only) | MIT/Apache-2.0; two constants' names and values, no code copied |
 | [RFC 1950](https://www.rfc-editor.org/rfc/rfc1950) and [RFC 1951](https://www.rfc-editor.org/rfc/rfc1951) | The zlib stream and DEFLATE formats `zlib_inflate` decodes | Public specifications |

@@ -1,10 +1,10 @@
-# Builds and tests the D3D12 runtime (d3d12/, Rust: leonida.exe and its crates) when it changes. Until now no workflow
+# Builds and tests the D3D12 runtime (d3d12/, Rust: bobsvi-runtime.exe and its crates) when it changes. Until now no workflow
 # ran its tests, so a change that broke one of them reached main unseen. It needs no GPU and no game files: the tests
 # that need a device or the title skip themselves.
 #
 # Measured on main 060c47160 (Windows 11, toolchain from d3d12/rust-toolchain.toml): the workspace builds in about
 # 4 minutes and its tests take about 11; 1441 pass, 58 are ignored, and one fails, the xtask asset-policy test, because
-# two sources are over its 640 KiB limit (crates/leonida-gpu/src/host.rs, crates/leonida-shader/src/emit/lower.rs).
+# two sources are over its 640 KiB limit (crates/bobsvi-gpu/src/host.rs, crates/bobsvi-shader/src/emit/lower.rs).
 # `cargo clippy -D warnings` also fails on main (about 25 findings in five crates) and `cargo fmt --check` would
 # reformat most of the tree. So the tests are the gate; the policy test and clippy run as reports until those are fixed,
 # and formatting is left out so it does not collide with the open d3d12 pull requests.
@@ -15,13 +15,13 @@ on:
     branches: [main]
     paths:
       - "d3d12/**"
-      # leonida-lua's tests read mods/example_lua.
+      # bobsvi-lua's tests read mods/example_lua.
       - "mods/**"
       - ".github/workflows/d3d12.yml"
   pull_request:
     paths:
       - "d3d12/**"
-      # leonida-lua's tests read mods/example_lua.
+      # bobsvi-lua's tests read mods/example_lua.
       - "mods/**"
       - ".github/workflows/d3d12.yml"
   workflow_dispatch:
@@ -37,7 +37,7 @@ concurrency:
 jobs:
   d3d12:
     name: d3d12 (windows-latest)
-    # The crates are Windows-only today (leonida-gpu does not build on macOS); Linux follows #2577 if it lands.
+    # The crates are Windows-only today (bobsvi-gpu does not build on macOS); Linux follows #2577 if it lands.
     runs-on: windows-latest
     timeout-minutes: 70
     defaults:
@@ -68,14 +68,14 @@ jobs:
         run: cargo build --workspace --all-targets --locked
       # The features of the executable people run (bobsvi build, without dlss); no other step builds them.
       - name: Build as shipped (diagnostics, mimalloc)
-        run: cargo build -p leonida --features diagnostics,mimalloc --locked
+        run: cargo build -p bobsvi-runtime --features diagnostics,mimalloc --locked
       - name: Tests (no GPU, no game data)
         timeout-minutes: 30
         run: cargo test --workspace --exclude xtask --locked
       # tests/replay.rs is compiled only with the diagnostics feature.
       - name: Replay test (diagnostics)
         timeout-minutes: 15
-        run: cargo test -p leonida-gpu --features diagnostics --test replay --locked
+        run: cargo test -p bobsvi-gpu --features diagnostics --test replay --locked
       # Report only until host.rs and lower.rs are split under the limit; make it blocking then.
       - name: Asset policy (report)
         continue-on-error: true

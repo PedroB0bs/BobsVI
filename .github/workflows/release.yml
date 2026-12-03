@@ -1,0 +1,98 @@
+# Builds BobsVI for people without Rust or Visual Studio: on a tag v*, or by hand with a tag name, the launcher
+# (release profile) and the runtime (play, the build BobsVI's starts take) are built here and put, with the
+# repository's files around them, in one ZIP on the GitHub release. Unzipped, BobsVI.bat opens it as it is
+# (PREBUILT.txt), and Setup.bat asks for no build tools.
+#
+# The runtime is built without DLSS: NVIDIA's SDK library (nvsdk_ngx) is linked into it, and a GPL program cannot be
+# handed out with it inside. Building it yourself after `BobsVI.bat get-dlss` adds it. Nothing of the game is in the
+# ZIP: the shaders are translated on the player's PC, from their own copy.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to publish (made on the commit this runs on), e.g. v2026.12.03"
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: release (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    # Only the release itself is written: the ZIP is uploaded with this run's own token.
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The runner's own rustup installs the toolchain pinned in d3d12/rust-toolchain.toml, no third-party action.
+      - name: Rust toolchain
+        working-directory: d3d12
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustc --version
+          echo "RUSTC_HASH=$(rustc -vV | tr -d '\r' | awk '/^commit-hash: /{print $2}')" >> "$GITHUB_ENV"
+      - name: Cache Cargo downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: d3d12-windows-cargo-${{ env.RUSTC_HASH }}-${{ hashFiles('d3d12/Cargo.lock') }}
+          restore-keys: |
+            d3d12-windows-cargo-${{ env.RUSTC_HASH }}-
+            d3d12-windows-cargo-
+      - name: Launcher (release)
+        working-directory: d3d12
+        run: cargo build --release --locked -p bobsvi
+      # The same command the launcher's Tools page runs, for any x86-64 processor with AVX2 (no -Ctarget-cpu).
+      - name: Runtime (play, without DLSS)
+        working-directory: d3d12
+        run: ./target/release/bobsvi.exe build --profile play --no-dlss
+      - name: Package
+        run: |
+          set -euo pipefail
+          name="BobsVI-${TAG}-windows-x64"
+          mkdir -p "pkg/$name"
+          # The repository's files at this commit (line endings as a checkout has them), then the two programs.
+          git archive --format=tar HEAD | tar -x -C "pkg/$name"
+          mkdir -p "pkg/$name/d3d12/target/release" "pkg/$name/d3d12/target/play"
+          cp d3d12/target/release/bobsvi.exe "pkg/$name/d3d12/target/release/"
+          cp d3d12/target/play/bobsvi-runtime.exe d3d12/target/play/built-with.txt "pkg/$name/d3d12/target/play/"
+          {
+            printf 'BobsVI %s, built by GitHub Actions from commit %s.\r\n' "$TAG" "$GITHUB_SHA"
+            printf 'd3d12\\target\\release\\bobsvi.exe: the launcher. d3d12\\target\\play\\bobsvi-runtime.exe: the runtime (%s).\r\n' \
+              "$(tr -d '\r\n' < d3d12/target/play/built-with.txt)"
+            printf 'Without DLSS (NVIDIA SDK cannot ship inside a GPL program). Source: https://github.com/%s/tree/%s\r\n' \
+              "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+            printf 'Delete this file to have BobsVI.bat build the launcher from the source again.\r\n'
+          } > "pkg/$name/PREBUILT.txt"
+          (cd pkg && 7z a -tzip -mx=7 "../$name.zip" "$name" > /dev/null)
+          ls -la "$name.zip"
+          echo "ZIP=$name.zip" >> "$GITHUB_ENV"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP" --clobber
+          else
+            gh release create "$TAG" "$ZIP" --target "$GITHUB_SHA" --title "BobsVI $TAG" --notes-file .github/release-notes.md
+          fi

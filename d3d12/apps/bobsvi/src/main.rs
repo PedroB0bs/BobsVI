@@ -1,5 +1,5 @@
 //! BobsVI: the launcher window, and starting and building the D3D12 runtime, in one program in place of
-//! tools/leonida_launcher.py, scripts/play-d3d12.ps1, d3d12/scripts/play-nvidia.ps1 and build-nvidia.ps1.
+//! tools/bobsvi_launcher.py, scripts/play-d3d12.ps1, d3d12/scripts/play-nvidia.ps1 and build-nvidia.ps1.
 //!
 //! - `bobsvi` (no command): the launcher window.
 //! - `bobsvi play [options]`: the start (both play scripts); `--dry-run` prints what it would set and stops.
@@ -15,6 +15,7 @@ mod hooks;
 mod json;
 mod launcher;
 mod mods;
+mod older;
 mod play;
 mod psmap;
 mod repo;
@@ -42,7 +43,7 @@ struct Cli {
 enum Cmd {
     /// Starts the title on the runtime (what scripts\play-d3d12.ps1 and play-nvidia.ps1 did).
     Play(Box<play::PlayArgs>),
-    /// Builds the runtime, leonida.exe (what d3d12\scripts\build-nvidia.ps1 did).
+    /// Builds the runtime, bobsvi-runtime.exe (what d3d12\scripts\build-nvidia.ps1 did).
     Build(build::BuildArgs),
     /// Checks this PC and installs what is missing.
     #[command(disable_help_flag = true)]
@@ -85,6 +86,10 @@ fn main() {
             std::process::exit(1);
         }
     };
+    // What was kept under the project's older name moves to BobsVI's places first, before anything opens them.
+    for line in older::move_all(&repo.root) {
+        eprintln!("bobsvi: {line}");
+    }
     let code = match &cli.command {
         None | Some(Cmd::Gui) => gui::run(&repo),
         Some(Cmd::Play(a)) => start::run(a, &repo, repo_given),

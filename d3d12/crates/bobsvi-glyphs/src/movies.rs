@@ -1,10 +1,10 @@
 //! tools/prompt_glyph_movies.py: builds the button prompt movies the D3D12 runtime serves, where it looks for them.
 //!
-//! The runtime (leonida-hle, `modules/glyphs.rs`; docs/prompt_glyphs.md) answers the title's read of its Xbox glyph
+//! The runtime (bobsvi-hle, `modules/glyphs.rs`; docs/prompt_glyphs.md) answers the title's read of its Xbox glyph
 //! movie with `pc_prompt_glyphs.gfx` while the keyboard and mouse are in use, `ps_prompt_glyphs.gfx` for a
 //! PlayStation pad and `ps_live_prompt_glyphs.gfx` to follow a device switch during play, looked for beside
-//! leonida.exe and in the six folders above it (or named by `LEONIDA_PC_GLYPHS`, `LEONIDA_PS_GLYPHS` and
-//! `LEONIDA_PS_LIVE_GLYPHS`). This writes them into `d3d12/target` of the repository, each over the title's own
+//! bobsvi-runtime.exe and in the six folders above it (or named by `BOBSVI_PC_GLYPHS`, `BOBSVI_PS_GLYPHS` and
+//! `BOBSVI_PS_LIVE_GLYPHS`). This writes them into `d3d12/target` of the repository, each over the title's own
 //! movie read from `<game>/data.rpf` (read-only), the first two standalone when that cannot be read.
 //!
 //! A movie of the player's is never touched: a set is skipped when its variable is set, or when a movie file that
@@ -31,9 +31,9 @@ pub const REVISION: &str = concat!("bobsvi-glyphs ", env!("CARGO_PKG_VERSION"), 
 
 /// (set, file, variable), as glyphs.rs names them, in the order they are built.
 pub const SETS: [(&str, &str, &str); 3] = [
-    ("keyboard", "pc_prompt_glyphs.gfx", "LEONIDA_PC_GLYPHS"),
-    ("PlayStation", "ps_prompt_glyphs.gfx", "LEONIDA_PS_GLYPHS"),
-    ("live", "ps_live_prompt_glyphs.gfx", "LEONIDA_PS_LIVE_GLYPHS"),
+    ("keyboard", "pc_prompt_glyphs.gfx", "BOBSVI_PC_GLYPHS"),
+    ("PlayStation", "ps_prompt_glyphs.gfx", "BOBSVI_PS_GLYPHS"),
+    ("live", "ps_live_prompt_glyphs.gfx", "BOBSVI_PS_LIVE_GLYPHS"),
 ];
 
 /// What the runtime shows when a set is not built.
@@ -125,7 +125,7 @@ pub fn default_dest(repo: &Path) -> PathBuf {
     repo.join("d3d12").join("target")
 }
 
-/// The folders the runtime looks in for a movie, for either build of leonida.exe (glyphs.rs `candidates`: beside
+/// The folders the runtime looks in for a movie, for either build of bobsvi-runtime.exe (glyphs.rs `candidates`: beside
 /// the exe and six folders above it, then the working folder, which the launchers set to d3d12/).
 pub fn search_dirs(repo: &Path) -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = Vec::new();
@@ -774,10 +774,10 @@ mod tests {
         assert_eq!(std::fs::read(&theirs).unwrap(), b"mine");
 
         // The variable set.
-        let set = |name: &str| (name == "LEONIDA_PC_GLYPHS").then(|| OsString::from("x"));
+        let set = |name: &str| (name == "BOBSVI_PC_GLYPHS").then(|| OsString::from("x"));
         let run = Run { env: Some(&set), ..run };
         let done = build_movies(&run, &mut |_| {}).unwrap();
-        assert_eq!(done[0].1, "left alone: LEONIDA_PC_GLYPHS is set");
+        assert_eq!(done[0].1, "left alone: BOBSVI_PC_GLYPHS is set");
 
         // A pictures folder that is not one.
         let missing = root.path().join("missing");

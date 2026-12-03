@@ -174,7 +174,7 @@ later in the newer layout — newer→older pairs 85→83, 86→84, 87→85, 90�
 96→94.
 
 The shim hands out console-shaped command lists by default: `GetCommandList`-shaped queries build
-the proxy with the console vtable above. `LEONIDA_D3D12_LISTS=pc` makes it hand out PC-shaped lists
+the proxy with the console vtable above. `BOBSVI_D3D12_LISTS=pc` makes it hand out PC-shaped lists
 instead, for guests compiled against the PC headers (the `tiny_frame` test fixture calls through PC
 vtable indices; without the variable its `ClearRenderTargetView` at PC slot 48 lands on the
 console's `IASetVertexBuffers` and `Close` never runs). The device, queue, heap and fence stay
@@ -276,9 +276,9 @@ The runtime's model:
   logged with how much later (`met after release`). The periodic `list values so far` line counts gates held, met and
   released unmet by reason, and names the oldest gate still held. The rule follows VIctory-Belobug-AMD's queue line
   (`crates/victory-gpu/src/queue/behind.rs` `step`, `queue.rs` `release_held`: a held wait is forced only at a present
-  with nothing else runnable). The fixed 200 ms timeout (`LEONIDA_VALUE_WAIT_TIMEOUT_MS`) and its 4 ms demotions are
+  with nothing else runnable). The fixed 200 ms timeout (`BOBSVI_VALUE_WAIT_TIMEOUT_MS`) and its 4 ms demotions are
   gone: at the slow frames of a Linux world run (seconds a frame), 14-63 gates per run timed out with memory one
-  step below a rising reference, the writer's value not there yet. `LEONIDA_LIST_VALUES=0` drops both methods, as
+  step below a rising reference, the writer's value not there yet. `BOBSVI_LIST_VALUES=0` drops both methods, as
   before. After `stop_list_values` (the process is ending) nothing new is landed or opened, and a held gate does not
   delay it.
 - Queue slot 31 (`CopyPageMappingsBatchX`, section 4) waits at most 16 ms for the queue's earlier work. Work held
