@@ -774,7 +774,41 @@ pub(crate) fn window_line() {
 
 /// The copies in the card's memory, by the copy's address (no other copy has
 /// it while the entry is here: the entry keeps the allocation).
-static CARDED: Mutex<BTreeMap<usize, std::sync::Weak<Shadow>>> = Mutex::new(BTreeMap::new());
+static CARDED: Mutex<BTreeMap<usize, Carded>> = Mutex::new(BTreeMap::new());
+
+/// An entry of [`CARDED`]: the copy, and the title memory it holds, so that
+/// what looks for the copies over some title bytes passes the others by
+/// without making each strong and letting it go ([`send_copied`]).
+pub(crate) struct Carded {
+    pub(crate) copy: std::sync::Weak<Shadow>,
+    start: usize,
+    end: usize,
+}
+
+impl Carded {
+    fn of(shadow: &Arc<Shadow>) -> Self {
+        let start = shadow.start as usize;
+        Carded { copy: Arc::downgrade(shadow), start, end: start + shadow.len as usize }
+    }
+
+    /// Whether the copy holds some of `[from, to)` (gone or not).
+    pub(crate) fn over(&self, from: usize, to: usize) -> bool {
+        self.start < to && self.end > from
+    }
+}
+
+/// BobsVI: whether the submitting thread spares itself work that gives the
+/// same result (`LEONIDA_LEAN_SUBMIT=0`: as before; `LEONIDA_AB` can turn it).
+/// [`send_copied`] looks only at the copies in the card's memory over the
+/// bytes a step copied, instead of making every such copy strong and letting
+/// it go at each of the frame's thousands of copies (2.0% of that thread in
+/// the run of 2026-12-03 03:45, `carded_copies`); and [`Shadow::card_take`]
+/// leaves a copy's list of changed ranges its room, instead of growing it
+/// from nothing again each frame (0.9%, the merge under the flights' writes
+/// pushing 65,000 runs a frame).
+pub(crate) fn lean_submit() -> bool {
+    crate::toggled!("LEONIDA_LEAN_SUBMIT")
+}
 
 /// Of [`CARDED`], the copies whose CPU side changed since [`card_dirty`] last
 /// took their ranges, by address: a copy is put here when `Card::touched`
@@ -805,9 +839,9 @@ fn card_queue() -> bool {
 fn note_carded(shadow: &Arc<Shadow>) {
     static SWEPT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let mut carded = CARDED.lock().unwrap_or_else(|e| e.into_inner());
-    carded.insert(Arc::as_ptr(shadow) as usize, Arc::downgrade(shadow));
+    carded.insert(Arc::as_ptr(shadow) as usize, Carded::of(shadow));
     if carded.len() >= 2 * SWEPT.load(Ordering::Relaxed) + 64 {
-        carded.retain(|_, weak| weak.strong_count() > 0);
+        carded.retain(|_, c| c.copy.strong_count() > 0);
         SWEPT.store(carded.len(), Ordering::Relaxed);
     }
 }
@@ -830,7 +864,7 @@ pub(crate) fn card_stats() -> [u64; 10] {
     for (i, stat) in CARD_STATS.iter().enumerate() {
         out[i] = stat.swap(0, Ordering::Relaxed);
     }
-    out[7] = CARDED.lock().unwrap_or_else(|e| e.into_inner()).values().filter(|w| w.strong_count() > 0).count() as u64;
+    out[7] = CARDED.lock().unwrap_or_else(|e| e.into_inner()).values().filter(|c| c.copy.strong_count() > 0).count() as u64;
     out[8] = CARD_BYTES[0].load(Ordering::Relaxed)
         + WINDOW_CARD_BYTES.load(Ordering::Relaxed)
         + WINDOW_MAPPED_BYTES.load(Ordering::Relaxed);
@@ -1191,7 +1225,7 @@ pub(crate) fn card_dirty(sent_as: u64) -> Vec<(Arc<Shadow>, Vec<(usize, usize)>)
         // (An address with no entry is a copy that went, and was swept.)
         let copies: Vec<Arc<Shadow>> = {
             let carded = CARDED.lock().unwrap_or_else(|e| e.into_inner());
-            queued.iter().filter_map(|at| carded.get(at).and_then(std::sync::Weak::upgrade)).collect()
+            queued.iter().filter_map(|at| carded.get(at).and_then(|c| c.copy.upgrade())).collect()
         };
         for shadow in copies {
             let ranges = shadow.card_take(sent_as, fetched, true);
@@ -1204,8 +1238,8 @@ pub(crate) fn card_dirty(sent_as: u64) -> Vec<(Arc<Shadow>, Vec<(usize, usize)>)
     }
     let mut out = Vec::new();
     let mut carded = CARDED.lock().unwrap_or_else(|e| e.into_inner());
-    carded.retain(|_, weak| {
-        let Some(shadow) = weak.upgrade() else {
+    carded.retain(|_, c| {
+        let Some(shadow) = c.copy.upgrade() else {
             return false;
         };
         let ranges = shadow.card_take(sent_as, fetched, false);
@@ -1347,7 +1381,8 @@ pub(crate) fn copy_all(copies: Vec<(usize, usize, usize)>) {
 /// CPU side held the same before or not. Left out is what shaders in the air
 /// may be writing (such a copy waits for them, or is done on the card).
 pub(crate) fn send_copied(dst: usize, len: usize) {
-    for shadow in carded_copies() {
+    let copies = if lean_submit() { carded_over(dst, dst + len) } else { carded_copies() };
+    for shadow in copies {
         let (start, end) = (shadow.start as usize, (shadow.start + shadow.len) as usize);
         let (from, to) = (dst.max(start), (dst + len).min(end));
         if from >= to {
@@ -1363,14 +1398,37 @@ pub(crate) fn send_copied(dst: usize, len: usize) {
 
 /// The copies in the card's memory (diagnostics: `crate::host::upcheck`).
 pub(crate) fn carded_copies() -> Vec<Arc<Shadow>> {
-    CARDED.lock().unwrap_or_else(|e| e.into_inner()).values().filter_map(std::sync::Weak::upgrade).collect()
+    CARDED.lock().unwrap_or_else(|e| e.into_inner()).values().filter_map(|c| c.copy.upgrade()).collect()
+}
+
+/// The copies in the card's memory that hold some of title memory
+/// `[from, to)`: those [`carded_copies`] would give, less those that do not.
+fn carded_over(from: usize, to: usize) -> Vec<Arc<Shadow>> {
+    CARDED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .values()
+        .filter(|c| c.over(from, to))
+        .filter_map(|c| c.copy.upgrade())
+        .collect()
 }
 
 /// Ranges in order, those that overlap or touch as one, joined in the
 /// allocation they came in (ported from TaynanGT/Vice-Tay 876a02f, GPL-3.0).
 fn joined(mut ranges: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
+    join_in(&mut ranges);
+    ranges
+}
+
+/// The changed ranges a copy in the card's memory keeps room for between
+/// frames ([`lean_submit`]): 1 MiB of them; a list that grew past that is
+/// cut back to it.
+const KEEP_DIRTY: usize = 1 << 16;
+
+/// [`joined`], in place.
+fn join_in(ranges: &mut Vec<(usize, usize)>) {
     if ranges.len() < 2 {
-        return ranges;
+        return;
     }
     // (The sort that finds what is in order already: they come as a few
     // stretches of tens of thousands in order, put behind one another.)
@@ -1386,7 +1444,6 @@ fn joined(mut ranges: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
         }
     }
     ranges.truncate(last + 1);
-    ranges
 }
 
 /// Runs of pieces to hash again (`Host::card_before`), those that overlap
@@ -6274,7 +6331,19 @@ impl Shadow {
         if queued {
             c.touched.store(false, Ordering::Release);
         }
-        let ranges = joined(std::mem::take(&mut *dirty));
+        let ranges = if lean_submit() {
+            // Joined where they lie and copied out at the length they
+            // joined to: the list keeps its room for the next frame's runs.
+            join_in(&mut dirty);
+            let ranges = dirty.clone();
+            dirty.clear();
+            if dirty.capacity() > KEEP_DIRTY {
+                dirty.shrink_to(KEEP_DIRTY);
+            }
+            ranges
+        } else {
+            joined(std::mem::take(&mut *dirty))
+        };
         if relay() {
             let mut sent = c.sent.lock().unwrap_or_else(|e| e.into_inner());
             sent.forget(fetched);
@@ -8027,6 +8096,58 @@ mod card_queue_tests {
         plain.card_changed(1, 2);
         assert_eq!(plain.card_queued(), 0);
         assert_eq!(plain.card_take(1, 0, true), []);
+    }
+
+    /// `LEONIDA_LEAN_SUBMIT`: the ranges taken are those the old way gave,
+    /// and the list keeps its room for the next ones.
+    #[test]
+    fn taken_ranges_leave_the_list_its_room() {
+        let mut bytes = vec![0u8; 1 << 16];
+        let copy = Shadow::unbacked(0x7200_0000, bytes.as_mut_ptr(), bytes.len() as u64, true);
+        let runs: Vec<(usize, usize)> = (0..500).rev().map(|i| (i * 64, i * 64 + 4 + (i % 3) * 30)).collect();
+        copy.card_changed_runs(runs.iter().copied());
+        let room = copy.card.as_ref().unwrap().dirty.lock().unwrap().capacity();
+        let ranges = copy.card_take(1, 0, false);
+        assert_eq!(ranges, joined(runs.clone()));
+        if lean_submit() {
+            let dirty = copy.card.as_ref().unwrap().dirty.lock().unwrap();
+            assert!(dirty.is_empty() && dirty.capacity() == room, "room {room}, now {}", dirty.capacity());
+        }
+        CARD_QUEUE.lock().unwrap().retain(|&at| at != Arc::as_ptr(&copy) as usize);
+    }
+
+    /// The copies over some title bytes are those of all the copies that
+    /// hold some of them.
+    #[test]
+    fn the_copies_over_some_bytes_are_those_that_hold_them() {
+        let mut bytes = vec![0u8; 1 << 12];
+        let made: Vec<Arc<Shadow>> = (0..4u64)
+            .map(|i| Shadow::unbacked(0x7300_0000 + i * 0x2000, bytes.as_mut_ptr(), 0x1000, true))
+            .collect();
+        for copy in &made {
+            note_carded(copy);
+        }
+        let ids = |v: Vec<Arc<Shadow>>| {
+            let mut ids: Vec<u64> = v.iter().map(|s| s.id).filter(|id| made.iter().any(|m| m.id == *id)).collect();
+            ids.sort_unstable();
+            ids
+        };
+        for (from, to, want) in [
+            (0x7300_0000, 0x7300_0001, vec![0]),
+            (0x7300_0fff, 0x7300_2001, vec![0, 1]),
+            (0x7300_1000, 0x7300_2000, vec![]),
+            (0x72ff_0000, 0x7400_0000, vec![0, 1, 2, 3]),
+            (0x7300_6800, 0x7300_8000, vec![3]),
+            (0x7300_7000, 0x7300_8000, vec![]),
+        ] {
+            let want: Vec<u64> = want.iter().map(|&i: &usize| made[i].id).collect();
+            assert_eq!(ids(carded_over(from, to)), want, "{from:#x}..{to:#x}");
+            let all: Vec<Arc<Shadow>> = carded_copies()
+                .into_iter()
+                .filter(|s| (s.start as usize) < to && ((s.start + s.len) as usize) > from)
+                .collect();
+            assert_eq!(ids(all), want, "{from:#x}..{to:#x}");
+        }
     }
 }
 

@@ -90,6 +90,26 @@ lower), p90 -1.0 ms (21 of 25 lower), the card idle 0.85 ms a frame less (23 of 
 not change (it has a core of its own): what the spinning thread slowed were the threads around it. Small, but in
 the same direction almost every time; the frame held about 48.5 ms with it.
 
+## The submitting thread spares itself work that gives the same result (2026-12-03)
+
+Sampled every 2 ms for four minutes in the world (`LEONIDA_PROFILE_ONLY=leonida-submit`, run of 03:45), two things
+on the thread that prepares submissions, this PC's wall, did nothing useful:
+
+- After each of the frame's thousands of buffer copies done on the CPU, every copy kept in the card's memory was
+  made strong and let go again (`carded_copies`) to find the few that hold the copied bytes: 2.0% of the thread,
+  about 1 ms a frame. The list of those copies now keeps the title memory each holds, and only those over the bytes
+  are looked at (`shadow.rs`, `Carded`, `carded_over`).
+- The list of changed ranges of each copy in the card's memory was taken whole at each submission and grew from
+  nothing again, while the title's bytes under the flights' writes pushed some 65,000 runs into those lists a frame:
+  0.9% of the thread in growing them. The ranges are now copied out and the list keeps its room (up to 1 MiB of
+  ranges a copy; `Shadow::card_take`).
+
+Both give the same ranges and copies as before (tests in `shadow.rs`, `card_queue_tests`). `LEONIDA_LEAN_SUBMIT=0`
+goes back to the old way. Switched every 10 s (`LEONIDA_AB=10,LEONIDA_LEAN_SUBMIT`, 10 minutes in the world on the
+usual save, run of 04:19), in the 17 pairs of steady turns: the submitting thread's work -1.40 ms a frame by the
+median (17 of 17 lower), the frame -0.20 ms by the median (11 of 17 lower, mean -0.17 +-0.08), p90 -0.30 (13 of 17).
+The frame moves less than the thread because the card is busy about as long (38 to 40 ms of the 49).
+
 ## The PC
 
 Intel Xeon E5-2650 v3 (10 cores, 20 threads, 2.3 GHz, AVX2), GeForce RTX 3080 10 GB in a PCIe x8 slot without
@@ -290,6 +310,9 @@ The saves as they were are kept in `%LOCALAPPDATA%\Leonida\d3d12\data\7952987A\s
   minus off, median and spread): 10 threads with 4 parked against 6, -0.22 ms (+-1.04); half the processors
   refreshing copies (`LEONIDA_WIDE_HALF`), -2.79 (+-4.17); wider record pools (`LEONIDA_RECORD_THREADS_WIDE`), -0.03
   (+-0.02); wider view pools, too few turns to tell. None is beyond its noise, so the profile names none.
+  Again on 2026-12-03 03:32, in the world with FSR 3's presenter asleep, turns of 10 s, 30 pairs each after the place
+  had loaded: `LEONIDA_WIDE_HALF` (10 helpers instead of 5) +0.30 ms by the median, 9 of 30 lower: a little worse;
+  `LEONIDA_VIEW_THREADS_WIDE` +0.12, 13 of 30 lower: nothing. Both stay off.
 
 ## What else helps on this PC
 
