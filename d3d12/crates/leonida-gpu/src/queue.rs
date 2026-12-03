@@ -527,6 +527,8 @@ fn ahead_of_frame(host: &crate::host::Host) {
         return;
     }
     let began = std::time::Instant::now();
+    // BobsVI: from now on the textures' pass cuts itself short (`crate::draw::ahead_asked`).
+    crate::draw::ahead_asked(true);
     let lists = {
         let _waiting = crate::timeline::span("the line: the list ahead of the frame is waited for");
         let mut ahead = lock(&AHEAD.0);
@@ -543,6 +545,7 @@ fn ahead_of_frame(host: &crate::host::Host) {
             std::mem::take(&mut ahead.lists)
         }
     };
+    crate::draw::ahead_asked(false);
     AHEAD_WAITED[0].fetch_add(began.elapsed().as_micros() as u64, Ordering::Relaxed);
     if !lists.is_empty() {
         AHEAD_WAITED[1].fetch_add(1, Ordering::Relaxed);
@@ -792,11 +795,12 @@ fn ahead_line(frames: f64) {
     }
     let [lists, micros, buffers, textures] = [0, 1, 2, 3].map(|i| crate::draw::AHEAD_STATS[i].swap(0, Ordering::Relaxed) as f64 / frames);
     let [waited, sent] = [0, 1].map(|i| AHEAD_WAITED[i].swap(0, Ordering::Relaxed) as f64 / frames);
+    let cut = crate::draw::AHEAD_CUTS.swap(0, Ordering::Relaxed) as f64 / frames;
     tracing::info!(
         "lists of ours ahead of a frame's first submission, for its passes over the heap's views (LEONIDA_PASSES_AHEAD=0: in the \
          list that asks first; 2: recorded where they are sent): {lists:.2} recorded a frame in {:.1} ms, {sent:.2} sent; the \
          line's thread stood {:.1} ms a frame for them; lists left to make the pass for themselves: {buffers:.2} (buffers), \
-         {textures:.2} (textures) a frame",
+         {textures:.2} (textures) a frame; textures' passes cut short for the line (LEONIDA_AHEAD_TEXTURES_WAIT_MS): {cut:.2} a frame",
         micros / 1000.0,
         waited / 1000.0
     );

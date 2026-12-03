@@ -398,6 +398,83 @@ fn ahead_counts(did: u64, frame: u64) -> bool {
     did != 0 && (frame + 1).saturating_sub(did) <= AHEAD_FRAMES
 }
 
+/// BobsVI: since when the line's thread waits for the list ahead of the frame (microseconds of
+/// [`ahead_clock`]; 0: it does not wait). Set and cleared by `crate::queue::ahead_of_frame`.
+static AHEAD_ASKED: AtomicU64 = AtomicU64::new(0);
+
+/// BobsVI: textures' passes of lists ahead of frames cut short for the line ([`ahead_cut`]),
+/// since the last frame-rate line.
+pub(crate) static AHEAD_CUTS: AtomicU64 = AtomicU64::new(0);
+
+thread_local! {
+    /// BobsVI: this thread records the textures' pass of a list ahead of a frame.
+    static AHEAD_TEXTURES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Microseconds since the first ask, from 1 (0 stands for none in [`AHEAD_ASKED`]).
+fn ahead_clock() -> u64 {
+    static EPOCH: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    EPOCH.get_or_init(std::time::Instant::now).elapsed().as_micros() as u64 + 1
+}
+
+/// BobsVI: the line's thread begins (`true`) or ends waiting for the list ahead of the frame.
+pub(crate) fn ahead_asked(waits: bool) {
+    AHEAD_ASKED.store(if waits { ahead_clock() } else { 0 }, Ordering::Relaxed);
+}
+
+/// BobsVI: `LEONIDA_AHEAD_TEXTURES_WAIT_MS` (6 unless said; 0: no limit, as before): the
+/// milliseconds the line's thread waits for the textures' pass of the list ahead of a frame
+/// before that pass stops after the slot it is at; the slots left stay due for the next frame's
+/// pass. Four times that while a backlog drains (a thousand slots due or more: a scene's first
+/// frames), where the pass has three times its bytes and time.
+///
+/// The line waits for that list at the frame's first submission, and the pass begins at the
+/// present before, about 1.5 ms earlier: so the line waited for nearly all of it. While a new
+/// place streams in the pass took 46 to 159 ms, made of textures the driver creates (a quarter),
+/// whole textures read to see whether they changed (a fifth) and the looks after an upload; the
+/// line waited 569 ms over ten frames at 340 s into the world (24 a frame at 300 s), and the card
+/// stood idle meanwhile (2026-12-03, Xeon E5-2650 v3 and RTX 3080, timeline and sampling of the
+/// thread `leonida-ahead-textures`). In a steady frame the pass takes about 5 ms, under the limit.
+fn ahead_wait_ms() -> u64 {
+    static MS: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *MS.get_or_init(|| {
+        let ms = std::env::var("LEONIDA_AHEAD_TEXTURES_WAIT_MS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(6);
+        tracing::info!(
+            ms,
+            "the textures' pass of the list ahead of a frame stops once the line has waited this long for it \
+             (LEONIDA_AHEAD_TEXTURES_WAIT_MS; 0: no limit)"
+        );
+        ms
+    })
+}
+
+/// Whether a textures' pass that has looked at `looked` slots stops for the line that asked at
+/// `asked` (0: not yet), at `now`, with a limit of `ms` (0: none), four times that while
+/// `catching_up`. The first slot is always looked at, so each pass gets on.
+fn cut_for_line(asked: u64, now: u64, ms: u64, looked: usize, catching_up: bool) -> bool {
+    let limit = ms.saturating_mul(if catching_up { 4000 } else { 1000 });
+    ms != 0 && asked != 0 && looked > 0 && now.saturating_sub(asked) > limit
+}
+
+/// [`cut_for_line`] for the pass on this thread, if it is the textures' pass of a list ahead.
+fn ahead_cut(looked: usize, catching_up: bool) -> bool {
+    if !AHEAD_TEXTURES.get() {
+        return false;
+    }
+    // Diagnostics: on and off while the title runs (`LEONIDA_AB`); on, with the limit asked or 6 ms.
+    #[cfg(feature = "diagnostics")]
+    {
+        static BIT: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
+        if let Some(bit) = *BIT.get_or_init(|| crate::ab::bit("LEONIDA_AHEAD_TEXTURES_WAIT_MS"))
+            && !crate::ab::on(bit)
+        {
+            return false;
+        }
+    }
+    let asked = AHEAD_ASKED.load(Ordering::Relaxed);
+    asked != 0 && cut_for_line(asked, ahead_clock(), ahead_wait_ms(), looked, catching_up)
+}
+
 /// The title lets go of the descriptor heap at `at`: the lists ahead of frames
 /// do not look at it any more, and a recording under way, which may be at it
 /// (or at one a bigger heap has taken the place of since), has ended when this
@@ -497,7 +574,17 @@ pub(crate) fn record_passes_ahead_part(list: &HostList, part: AheadPart) -> bool
             EARLY_TEXTURE_PASSES[0].fetch_add(1, Ordering::Relaxed);
             PASS_BUDGET.set(Some((early_ms, 64 << 20, false)));
         }
+        /// Clears [`AHEAD_TEXTURES`] when the pass ends, a panic too.
+        struct Ahead;
+        impl Drop for Ahead {
+            fn drop(&mut self) {
+                AHEAD_TEXTURES.set(false);
+            }
+        }
+        AHEAD_TEXTURES.set(true);
+        let ahead = Ahead;
         let _ = State::default().heap_textures(list, heap, host, None);
+        drop(ahead);
         PASS_BUDGET.set(None);
     }
     stage.end();
@@ -4286,8 +4373,16 @@ impl State {
             BAKE_SERVED.store(0, Ordering::Relaxed);
         }
         let mut served = true;
-        for (index, write) in due {
+        // (While a backlog drains: [`ahead_cut`]'s longer limit.)
+        let catching_up = catchup && on_time >= 1024;
+        for (looked, (index, write)) in due.into_iter().enumerate() {
             if SPENT.load(Ordering::Relaxed) >= bytes_at_most || began.elapsed() > span {
+                served = false;
+                break;
+            }
+            // The line's thread has waited long enough for this pass: the rest next frame.
+            if ahead_cut(looked, catching_up) {
+                AHEAD_CUTS.fetch_add(1, Ordering::Relaxed);
                 served = false;
                 break;
             }
@@ -8152,7 +8247,7 @@ mod tests {
 
 #[cfg(test)]
 mod passes_ahead_tests {
-    use super::{AHEAD_FRAMES, ahead_counts, ahead_takes};
+    use super::{AHEAD_FRAMES, ahead_counts, ahead_takes, cut_for_line};
 
     /// The lists ahead of frames record for the first view heap a draw has
     /// set, then for a bigger one; a list with another keeps its own passes.
@@ -8184,6 +8279,24 @@ mod passes_ahead_tests {
         assert!(!ahead_counts(8, 8 + AHEAD_FRAMES), "frames went by without one: not presented, or the line stood");
         // The title's count read a moment before the list ahead read it.
         assert!(ahead_counts(8, 6));
+    }
+
+    /// The textures' pass ahead stops for the line only once it has waited longer than the limit
+    /// (four times that while a backlog drains), never before its first slot, never with the
+    /// limit off or with nobody waiting.
+    #[test]
+    fn the_pass_ahead_stops_once_the_line_waited_long_enough() {
+        let asked = 1_000;
+        assert!(!cut_for_line(0, 50_000, 6, 10, false), "nobody waits");
+        assert!(!cut_for_line(asked, asked + 6_000, 6, 10, false), "at the limit");
+        assert!(cut_for_line(asked, asked + 6_001, 6, 10, false));
+        assert!(!cut_for_line(asked, asked + 60_000, 6, 0, false), "the first slot is looked at");
+        assert!(cut_for_line(asked, asked + 60_000, 6, 1, false));
+        assert!(!cut_for_line(asked, asked + 60_000, 0, 10, false), "no limit");
+        assert!(!cut_for_line(asked, asked + 20_000, 6, 10, true), "a backlog: four times as long");
+        assert!(cut_for_line(asked, asked + 24_001, 6, 10, true));
+        // A clock read before the ask (another thread's): not cut.
+        assert!(!cut_for_line(asked, asked - 1, 6, 10, false));
     }
 }
 

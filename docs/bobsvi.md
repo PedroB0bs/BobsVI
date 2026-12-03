@@ -49,6 +49,28 @@ one run each, so a direction more than a figure): unpacking at 340 s into the wo
 and the frame-time median of the first five minutes from 64.3 to 59.2 ms (15.6 to 16.9 fps; per minute 54.5, 80.1,
 59.6, 72.6, 61.3 before, 46.0, 75.3, 59.8, 65.4, 55.9 after). Minutes six and seven held 54.4 and 54.3 ms.
 
+## Fewer hitches while new places stream in (2026-12-03)
+
+The line that sends the frames waits, at each frame's first submission, for the list made ahead of the frame, and
+its textures' half (the textures shaders pick by an index they compute) begins only about 1.5 ms earlier, at the
+present before. So the line waited for nearly all of that pass, and while a new place streams in the pass took 46 to
+159 ms: textures the driver creates (a quarter of its samples), whole textures read to see whether they changed (a
+fifth), the looks after an upload. The timeline at 340 s into the world: the line waited 569 ms over ten frames, the
+card idle meanwhile. Now the pass stops after the slot it is at once the line has waited 6 ms for it
+(`LEONIDA_AHEAD_TEXTURES_WAIT_MS`, 0: no limit; 24 ms while a backlog of a thousand slots or more drains), and the
+slots left are the next frame's (`draw.rs`, `cut_for_line`). In a steady frame the pass takes about 5 ms, under the
+limit.
+
+Measured with the limit switched every 10 s (`LEONIDA_AB=10,LEONIDA_AHEAD_TEXTURES_WAIT_MS`, 10 minutes in the world,
+62 turns): the median frame the same (49.2 ms on and off, -0.1 ms over 31 pairs), but in the turns with the limit 65
+frames over 100 ms against 107, the longest 307 ms against 813, and the line stood 4.2 ms a frame for the list ahead
+against 7.0 (its worst second 32 ms against 201). The textures uploaded in 7 minutes: 144,108 with it, 143,633 without;
+no backlog left (48 slots due at the end). Not a faster frame: fewer hitches.
+
+That run, without a timeline or sampling, held 48.5 to 49 ms a frame from its fourth minute (20.3 fps rendered over
+10 minutes, about 40 shown): the runs with `LEONIDA_TIMELINE` armed or a thread sampled were 5 to 6 ms slower, so they
+are no measure of the frame itself.
+
 ## The PC
 
 Intel Xeon E5-2650 v3 (10 cores, 20 threads, 2.3 GHz, AVX2), GeForce RTX 3080 10 GB in a PCIe x8 slot without

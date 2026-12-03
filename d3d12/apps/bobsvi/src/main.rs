@@ -40,9 +40,9 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Starts the title on the runtime (scripts\play-d3d12.ps1 and d3d12\scripts\play-nvidia.ps1).
+    /// Starts the title on the runtime (what scripts\play-d3d12.ps1 and play-nvidia.ps1 did).
     Play(Box<play::PlayArgs>),
-    /// Builds the runtime (d3d12\scripts\build-nvidia.ps1).
+    /// Builds the runtime, leonida.exe (what d3d12\scripts\build-nvidia.ps1 did).
     Build(build::BuildArgs),
     /// Checks this PC and installs what is missing.
     #[command(disable_help_flag = true)]
