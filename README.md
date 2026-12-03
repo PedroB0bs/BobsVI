@@ -1,3 +1,139 @@
+# BobsVI
+
+O BobsVI é uma versão do [Leonida](https://github.com/ProjectLeonida/mandy), o runtime que roda a versão de Xbox
+Series do Grand Theft Auto VI no Windows a partir da sua própria cópia. Ele usa o mesmo runtime Direct3D 12
+(`d3d12/`, em Rust), com um launcher próprio (`BobsVI.bat`) e um perfil de configurações (`profiles/bobsvi.txt`)
+medido num PC com Xeon E5-2650 v3, RTX 3080 10 GB e 32 GB de RAM. O que mudou em relação ao original, e os números de
+cada mudança, estão em [docs/bobsvi.md](docs/bobsvi.md).
+
+> [!IMPORTANT]
+> Este repositório **não contém o jogo, chaves nem executável**, e não explica como consegui-los. Você precisa da sua
+> própria cópia, com os arquivos já legíveis no disco. Nada aqui descriptografa ou contorna proteção, e nada acessa a
+> internet enquanto o jogo roda. Shaders traduzidos, caches e saves são gerados a partir do seu jogo e ficam no seu
+> PC: nunca compartilhe esses arquivos.
+
+## O que você precisa
+
+- **A sua cópia** do pacote de Xbox Series, versão **1.0.2.1**: a pasta que tem o `game_scarlett_master.exe`.
+- **Windows 10 ou 11, 64 bits**, com um processador que tenha AVX2.
+- **Uma placa de vídeo Direct3D 12** com shader model 6.6 e mesh shaders (NVIDIA ou AMD). O DLSS precisa de uma
+  NVIDIA RTX.
+- **[Python 3.12 ou mais novo](https://www.python.org/downloads/)**, para a janela do launcher. Na instalação, marque
+  *Add python.exe to PATH*.
+- **Rust** e **Visual Studio 2022 Build Tools** com *Desenvolvimento para desktop com C++*: o runtime é compilado no
+  seu PC na primeira vez. O `Setup.bat` instala os dois.
+
+## Instalação (só uma vez)
+
+1. Baixe o repositório:
+
+   ```powershell
+   git clone https://github.com/PedroB0bs/BobsVI
+   ```
+
+   Ou use **Code → Download ZIP** nesta página e extraia numa pasta.
+2. Dê dois cliques em **`Setup.bat`**. Ele verifica o PC (Windows, AVX2, placa de vídeo, memória e disco) e instala o
+   que faltar, perguntando antes de cada item. `Setup.bat -CheckOnly` só mostra o que falta, sem instalar nada.
+3. **Placa NVIDIA:** dê dois cliques em `d3d12\Get-NVIDIA-DLSS.cmd`. Ele baixa do GitHub da NVIDIA os arquivos do
+   DLSS (cerca de 70 MB) para `d3d12\nvidia-sdk\`. Sem eles o jogo roda do mesmo jeito, só que sem DLSS.
+4. **Só no Windows 10:** dê dois cliques em `d3d12\Get-D3D12.cmd`. O Direct3D 12 do Windows 10 vai só até o shader
+   model 6.5, e esse script baixa da Microsoft o runtime mais novo (Agility SDK).
+5. **Opcional, geração de quadros em RTX 20 e 30 (FSR 3):** o DLSS Frame Generation só funciona em RTX 40 e 50. Nas
+   séries 20 e 30 dá para usar o FSR 3 da AMD. Para isso, coloque as duas DLLs assinadas do FidelityFX SDK da AMD,
+   `amd_fidelityfx_loader_dx12.dll` e `amd_fidelityfx_framegeneration_dx12.dll`, em `d3d12\amd-sdk\FidelityFX\bin\`.
+
+## Jogando
+
+1. Dê dois cliques em **`BobsVI.bat`**, como usuário normal e **não como administrador**. Como administrador, o
+   driver da NVIDIA guarda o cache de shaders em outra pasta e o jogo recompila tudo enquanto roda.
+2. Na primeira vez, vá em **Settings** e escolha em **Game folder** a pasta do jogo. Numa RTX 20 ou 30, o perfil foi
+   medido com:
+   - **Console profile:** `Series S`
+   - **DLSS:** ligado
+   - **Frame generation:** `FSR 3`, se você fez o passo 5
+   - **Prepare shaders before starting:** ligado
+3. Clique em **PLAY**. Na primeira vez:
+   - o runtime é compilado (alguns minutos);
+   - todos os shaders do jogo são traduzidos para um cache antes de abrir.
+
+   Das próximas vezes isso leva segundos.
+4. Opcional: em **Tools**, **Build the faster runtime** compila a versão `play`, com o mesmo código otimizado entre
+   os crates. É uma compilação demorada. Depois que ela existe, o BobsVI passa a usá-la sozinho.
+
+Também dá para iniciar pelo PowerShell, sem a janela:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\play-d3d12.ps1 -Game "D:\caminho\do\jogo" -SeriesS -FsrFrameGen -SettingsFile profiles\bobsvi.txt
+```
+
+`-DryRun` mostra as configurações que seriam usadas e para. As outras opções estão no README original, mais abaixo.
+
+### Dentro do jogo
+
+| Tecla | Faz |
+|---|---|
+| clique na janela | o jogo passa a usar o mouse |
+| **Esc** | pausa e solta o mouse |
+| **F1** | configurações do runtime (as marcadas como LIVE mudam na hora) |
+| **F3** | painel de números (quadros por segundo, tempos) |
+| **F4** | menu de trainer |
+
+O teclado e o mouse seguem o layout do GTA V no PC; a tabela completa está em
+[d3d12/README.md](d3d12/README.md#keyboard-and-mouse). Controles de Xbox e PlayStation também funcionam.
+
+## O perfil do BobsVI (`profiles/bobsvi.txt`)
+
+Cada linha `LEONIDA_NOME=valor` é aplicada toda vez que você inicia pelo `BobsVI.bat`, e vale mais que o que estiver
+salvo no menu F1. Para voltar ao padrão do runtime, apague a linha. Para jogar sem o perfil, use o `Launcher.bat`,
+que é o mesmo launcher sem ele.
+
+| Linha | O que faz |
+|---|---|
+| `LEONIDA_COMMIT_FLOOR=1` | quando sobram menos de 4 GB para o Windows alocar, solta as cópias de texturas que a placa não usa há 2,5 s, em vez de o jogo fechar por falta de memória |
+| `LEONIDA_PIPELINE_WAIT_MS=1000` | cada quadro espera no máximo 1 s por pipelines que ainda estão sendo criados; objetos novos podem aparecer um instante depois |
+| `LEONIDA_D3D12_DRED=light` | guarda o rastro de comandos da placa, para que uma perda do dispositivo diga onde parou; com ele, a cutscene da prisão passou do ponto em que a placa caía |
+| `LEONIDA_CARD_ROOM_FOR_TARGETS_MB=1536` e `..._SETTLE_MS=20000` | reserva 1,5 GB da placa para os render targets em vez de 3 GB, e libera essa reserva quando eles param de crescer: sobra mais memória de vídeo para texturas |
+| `LEONIDA_NULL_SAMPLER_LINEAR=1` | lê com filtro linear as texturas cujo sampler o jogo não descreveu, o que tira degraus e faixas de cor |
+| `LEONIDA_SUBMIT_SENDER=1` | entrega as listas prontas ao driver numa thread separada, enquanto a próxima é preparada |
+| `LEONIDA_SUBMIT_CORE=1` | dá um núcleo físico só para a thread que envia os quadros à placa (`leonida-submit`) |
+| `LEONIDA_ASK_GAP_KB=256` | junta as consultas de memória escrita (write watch) só quando estão a menos de 256 KB; no total é menos trabalho |
+
+Esses valores foram medidos naquele Xeon. Em outro PC eles podem ajudar menos ou nada, e você pode apagar qualquer
+linha.
+
+## Onde ficam as coisas
+
+| O quê | Onde |
+|---|---|
+| caches de shaders e saves | `%LOCALAPPDATA%\Leonida\d3d12` |
+| logs (com *Log to a file* ligado) | `%LOCALAPPDATA%\Leonida\logs` |
+| configurações do launcher | `%APPDATA%\Leonida\launcher.json` |
+
+Antes de trocar de versão, faça uma cópia da pasta de saves.
+
+## Problemas comuns
+
+- **"Python 3.12 or newer is needed":** instale o Python marcando *Add python.exe to PATH* e abra o `BobsVI.bat` de
+  novo.
+- **O jogo recompila shaders toda vez:** o launcher foi aberto como administrador. Abra com dois cliques normais.
+- **Imagem esticada ou tudo muito lento num PC com duas placas** (por exemplo, vídeo integrado mais uma NVIDIA): em
+  Settings, escreva em **Graphics card (-Adapter)** parte do nome da placa (por exemplo `3080`).
+- **Travadinhas na primeira vez em um lugar novo:** os pipelines daquele lugar estão sendo criados. Na segunda vez
+  isso não acontece.
+- **Algo deu errado:** ligue *Log to a file* e veja o log mais novo em `%LOCALAPPDATA%\Leonida\logs`.
+
+Os problemas conhecidos do runtime (imagem, água, ray tracing) estão no README original, logo abaixo.
+
+## Créditos e licença
+
+Baseado no [ProjectLeonida/mandy](https://github.com/ProjectLeonida/mandy) e nos projetos que ele cita nos créditos
+abaixo. Licença **GPL-3.0** ([LICENSE](LICENSE)), a mesma do original. Grand Theft Auto VI é marca da Rockstar Games
+e da Take-Two Interactive; este projeto não tem ligação com elas.
+
+---
+
+*Abaixo, o README original do Leonida (em inglês).*
+
 <h1 align="center">
   <br>
   <a>

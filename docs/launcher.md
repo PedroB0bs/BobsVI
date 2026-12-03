@@ -10,7 +10,7 @@ generated gradient. It is not an official product.
 
 - Windows: double-click `Launcher.bat` at the repository root (it finds Python 3.12 or newer, like `Mods.bat`).
 - Linux: `python3 tools/leonida_launcher.py` (needs Tkinter: the `python3-tk` package).
-- `BobsVI.bat`: the same launcher under the name BobsVI, whose PLAY adds `-SettingsFile profilesobsvi.txt`
+- `BobsVI.bat`: the same launcher under the name BobsVI, whose PLAY adds `-SettingsFile profiles\bobsvi.txt`
   ([bobsvi.md](bobsvi.md)).
 
 Open it with a plain double-click, not as administrator: NVIDIA's driver keeps an elevated program's shader cache in
