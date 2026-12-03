@@ -14,6 +14,8 @@
 
 use std::fmt;
 
+mod vector;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Error(pub &'static str);
 
@@ -116,6 +118,12 @@ pub struct Tables {
     bucket: Box<[[u8; 256]; MODELS]>,
     /// Precomputed per-model decode tables for branchless lane decoding.
     models: Box<[Model; MODELS]>,
+    /// Per model and window of 2^`vector::WIN_BITS` slots, the bucket of
+    /// the window's first slot as the vector rounds read it
+    /// ([`vector::vector_entry`]).
+    win: Box<[u64]>,
+    /// Per model and bucket, the same.
+    entry: Box<[[u64; BUCKETS]; MODELS]>,
     rank1: [u8; 256],
     rank3a: [u8; 64],
     rank3c: [u8; 256],
@@ -170,6 +178,9 @@ impl Tables {
         let mut start = [[0u32; BUCKETS + 1]; MODELS];
         let mut bucket = Box::new([[0u8; 256]; MODELS]);
         let mut models = Box::new([Model::default(); MODELS]);
+        let windows = 1usize << (16 - vector::WIN_BITS);
+        let mut win = vec![0u64; MODELS * windows].into_boxed_slice();
+        let mut entry = Box::new([[0u64; BUCKETS]; MODELS]);
         for m in 0..MODELS {
             for f in &mut freq[m] {
                 *f = u32::from(r.u16());
@@ -205,6 +216,16 @@ impl Tables {
                 md.adj_freq[b] = freq[m][b];
                 md.base_sym[b] = 1u32 << (b - 1);
                 md.adj_recip[b] = (1u64 << 32).div_ceil(u64::from(freq[m][b]));
+            }
+            for b in 0..used {
+                entry[m][b] = vector::vector_entry(&start[m], &freq[m], b);
+            }
+            for w in 0..windows {
+                let first = (w as u32) << vector::WIN_BITS;
+                let b = start[m][1..].iter().filter(|&&s| s <= first).count();
+                // Another bucket starts inside the window: bit 17 of the high half.
+                let crossing = start[m][b + 1] < first + (1 << vector::WIN_BITS);
+                win[m * windows + w] = entry[m][b] | u64::from(crossing) << 49;
             }
         }
         let rank1 = r.bytes();
@@ -286,6 +307,8 @@ impl Tables {
             start,
             bucket,
             models,
+            win,
+            entry,
             rank1,
             rank3a,
             rank3c,
@@ -325,8 +348,7 @@ pub fn decode(bc: u8, src: &[u8], dst: &mut [u8], tables: &Tables) -> Result<(),
     };
     let stride = widths.len() * per;
     let mut records = vec![0u8; blocks * stride];
-    let mut next = src.iter().copied();
-    lanes(tables, widths, per, blocks, |_| next.next(), &mut records)?;
+    vector::lanes(tables, widths, per, blocks, src, &mut records)?;
     let records = records.chunks_exact(stride);
     let out = dst.chunks_exact_mut(block);
     let t = tables;
@@ -1820,6 +1842,60 @@ mod tests {
                 let mut next = src.iter().copied();
                 lanes(&t, widths, per, blocks, |_| next.next(), &mut got).unwrap();
                 assert_eq!(got, records.concat(), "{widths:?} x{per}, {blocks} blocks");
+            }
+        }
+    }
+
+    /// The vector rounds give what one lane at a time gives: on every
+    /// layout, with our tables and the shipped ones (whose buckets cross the
+    /// lookup windows), on valid streams and on noise (the same error, and
+    /// the same records up to it).
+    #[test]
+    fn vector_lanes_match_one_lane_at_a_time() {
+        let layouts: [(&[u8], usize); 6] = [
+            (&[7, 7, 4, 5, 4, 4, 5, 4, 7, 7, 7, 7], 1),
+            (&[3, 3, 7, 5, 5, 5, 5, 4, 5, 4, 7, 7], 2),
+            (&BC4_LANES, 1),
+            (&[3, 3, 7, 7, 5, 5, 5, 5, 5, 5, 5, 5], 2),
+            (&[3, 3, 7, 7, 7, 4, 4, 4, 5, 5, 5, 7, 7, 7, 7, 4], 2),
+            (&[3, 3, 7, 7, 7, 7, 7, 6, 6, 4, 5, 7, 7, 7, 7, 4], 2),
+        ];
+        let mut seed = 0x6a09_e667_f3bc_c908u64;
+        for t in [Tables::parse(&tables()).unwrap(), Tables::builtin().unwrap()] {
+            for (widths, per) in layouts {
+                let stride = widths.len() * per;
+                for blocks in [1, 2, 17, 300, 1000] {
+                    let records = random_records(widths, per, blocks, false);
+                    let src = stream(&t, widths, per, &records);
+                    let mut one = vec![0u8; blocks * stride];
+                    let mut next = src.iter().copied();
+                    let a = lanes(&t, widths, per, blocks, |_| next.next(), &mut one);
+                    let mut eight = vec![0u8; blocks * stride];
+                    let b = vector::lanes(&t, widths, per, blocks, &src, &mut eight);
+                    assert_eq!(a, b, "{widths:?} x{per}, {blocks} blocks");
+                    assert_eq!(one, eight, "{widths:?} x{per}, {blocks} blocks");
+                }
+                for round in 0..200 {
+                    let len = round * 37 % 5000;
+                    let src: Vec<u8> = (0..len)
+                        .map(|_| {
+                            seed ^= seed << 13;
+                            seed ^= seed >> 7;
+                            seed ^= seed << 17;
+                            seed as u8
+                        })
+                        .collect();
+                    let blocks = 1 + round % 64;
+                    let mut one = vec![0u8; blocks * stride];
+                    let mut next = src.iter().copied();
+                    let a = lanes(&t, widths, per, blocks, |_| next.next(), &mut one);
+                    let mut eight = vec![0u8; blocks * stride];
+                    let b = vector::lanes(&t, widths, per, blocks, &src, &mut eight);
+                    assert_eq!(a, b, "noise {round}, {widths:?} x{per}");
+                    if a.is_ok() {
+                        assert_eq!(one, eight, "noise {round}, {widths:?} x{per}");
+                    }
+                }
             }
         }
     }
