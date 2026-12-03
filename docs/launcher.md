@@ -1,5 +1,9 @@
 # The Leonida Launcher
 
+> **BobsVI:** the launcher is `bobsvi` now (`d3d12/apps/bobsvi`, Rust and Win32), opened by `BobsVI.bat` or
+> `Launcher.bat`. This page describes the upstream Python launcher (`tools/leonida_launcher.py`) it replaces, page for
+> page; the Saves page and the mod manager window are not carried over (Mods opens the mods folder).
+
 A desktop window for the port, in the usual shape of a game launcher: a narrow navigation column on the left, a hero
 area with a big PLAY button, a status line and pages. It is Leonida's own design: no other company's name, logo, font
 or artwork, and no game assets in the repository. The hero shows the newest screenshot you have taken (read at run

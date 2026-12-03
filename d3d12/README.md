@@ -1,8 +1,25 @@
 # Leonida D3D12 runtime
 
 This is Leonida's Direct3D 12 runtime: it builds as `leonida.exe`, takes `LEONIDA_*` settings (older `VICTORY_*` names
-still work) and is launched by Leonida's `scripts/play-d3d12.ps1` on Windows and `scripts/play-linux.sh` on Linux
-(with VKD3D-Proton bundled, `docs/linux.md`).
+still work) and, in BobsVI, is started by `bobsvi` (`apps/bobsvi`, `BobsVI.bat` at the repository's top).
+
+> **BobsVI: the PowerShell scripts this README names are replaced by `bobsvi`.** They are not in this repository
+> any more; the measurements below keep their names because that is what was run. Each `-Option` is `--option` in
+> kebab case, with the same meaning (`BobsVI.bat play --help` lists them):
+>
+> | Upstream | BobsVI |
+> |---|---|
+> | `scripts\play-d3d12.ps1 -Game D:\copy` | `BobsVI.bat play --game D:\copy` |
+> | `scripts\play-nvidia.ps1 -Exe ...\game_scarlett_master.exe` | `BobsVI.bat play --exe ...\game_scarlett_master.exe` |
+> | `-SeriesS`, `-FsrFrameGen`, `-Dlss quality`, `-FrameGen 2`, `-WindowsBarMB 0`, `-DryRun` | `--series-s`, `--fsr-frame-gen`, `--dlss quality`, `--frame-gen 2`, `--windows-bar-mb 0`, `--dry-run` |
+> | `play-S-720p.ps1` and the other fixed-resolution presets | `--resolution 720` (Series S); `play-X-*`: `--series-x --resolution <height>`, and `play-X-1080-1440p.ps1` is `--series-x --lowest 1080` |
+> | `scripts\build-nvidia.ps1 -Profile play` | `BobsVI.bat build --profile play` |
+> | `get-nvidia-sdks.ps1`, `get-d3d12.ps1` | `BobsVI.bat get-dlss`, `BobsVI.bat get-d3d12` (or `Get-NVIDIA-DLSS.cmd`, `Get-D3D12.cmd`) |
+> | `scripts\setup-pc.ps1` | `BobsVI.bat setup` (`Setup.bat`) |
+> | `tools\prompt_glyph_movies.py` and its sub-tools | `BobsVI.bat glyphs` (run before every start) |
+>
+> The Linux script (`scripts/play-linux.sh`, under Wine/Proton) and the AMD fork's `scripts\play.ps1` are not
+> carried over.
 
 It grew from the VIctory runtime: Marvisak/VIctory, through trustno1-coder/VIctory-NVIDIA (merged into Leonida at
 `bafb0e25b`) and the forks credited below. Like them it is GPL-3.0-or-later (`LICENSE`). Leonida renamed it and adds

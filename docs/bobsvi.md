@@ -3,11 +3,51 @@
 BobsVI is this repository's launcher under its own name, set up for one PC. It runs the same Leonida runtime
 (`d3d12/`) with the same settings file, shader caches and saves as `Launcher.bat`. What is its own:
 
-- `BobsVI.bat` at the repository's root: opens the launcher as BobsVI (`LEONIDA_BRAND=bobsvi`; only the name in the
-  window changes).
-- `profiles/bobsvi.txt`: `LEONIDA_NAME=value` lines that every BobsVI start applies through
-  `scripts\play-d3d12.ps1 -SettingsFile`. They win over the F1 menu's saved values; delete a line to go back to the
-  runtime's default.
+- `BobsVI.bat` at the repository's root: builds and opens `bobsvi.exe` (`d3d12/apps/bobsvi`), the launcher as BobsVI
+  (`LEONIDA_BRAND=bobsvi`). `Launcher.bat` opens the same program without the profile below.
+- `profiles/bobsvi.txt`: `LEONIDA_NAME=value` lines that every BobsVI start applies (`bobsvi play --settings-file`).
+  They win over the F1 menu's saved values; delete a line to go back to the runtime's default.
+
+## Everything on the way to playing is Rust (2026-12-03)
+
+What the player runs was Python and PowerShell around the Rust runtime. It is Rust now, and the `.bat` and `.cmd` files
+only build and open `bobsvi.exe`:
+
+| Was | Is | Checked against the old one |
+|---|---|---|
+| `tools\leonida_launcher.py` (the window) | `bobsvi` with no arguments (`d3d12/apps/bobsvi`, Win32) | every page opened; the Saves page is not carried over |
+| `scripts\play-d3d12.ps1`, `d3d12\scripts\play-nvidia.ps1` | `bobsvi play` | `--dry-run` against `-DryRun` in 21 cases: the same `LEONIDA_*` lines in every one, but the F1 menu's restart (`LEONIDA_MENU_PLAY` is `bobsvi.exe`, `LEONIDA_MENU_ARGS` its arguments split by U+001F; `host/menu.rs` starts an `.exe` directly) |
+| `d3d12\scripts\build-nvidia.ps1` | `bobsvi build` | the same cargo command for diag, play, pgo and release |
+| `scripts\setup-pc.ps1`, `get-nvidia-sdks.ps1`, `get-d3d12.ps1` | `bobsvi setup`, `get-dlss`, `get-d3d12` (`d3d12/crates/bobsvi-setup`) | the check's report identical in 7 cases; the same download addresses |
+| `tools\prompt_glyph_movies.py`, `ps_`, `pc_`, `live_prompt_glyphs.py`, `abc_file.py` | `bobsvi glyphs` (`d3d12/crates/bobsvi-glyphs`) | the three movies byte for byte the same as Python's, on this game |
+
+The rest of the upstream repository that no part of playing used (the C++ recompiled runtime, the shader and asset
+build in Python, the research tools and their tests, the Linux and AMD start scripts) is left out; it is all in
+ProjectLeonida/mandy.
+
+In the game (2026-12-03 00:51, the `play` build): `bobsvi play --build play --series-s --fsr-frame-gen` built the
+three glyph movies, precompiled the shaders, started the title and reached the world on the usual save; 7 minutes
+there, no device loss, no panic in the log.
+
+## Unpacking textures twice as fast (2026-12-03)
+
+The textures the title streams in come packed in BCPack (`leonida-formats/src/bcpack.rs`): 12 or 16 rANS lanes that
+take input bytes in a fixed order, at most 8 a round, then a stage that rebuilds each block from back references.
+The timeline put unpacking on the frame's chain while new places stream in (13.7 ms a frame at 340 s into the world,
+run of 2026-12-02 23:43). The lanes are now stepped eight at a time with AVX2 (`bcpack/vector.rs`): a lane's step
+depends only on its own state, so while every lane is inside a payload the round is vectors, the bucket of a slot is
+one gathered window entry, and the bytes are handed out by masks (`pdep`); headers and the stream's end go lane by
+lane as before. 985 streams the game asked for (`LEONIDA_BCPACK_DUMP`, 97.4 MB unpacked, kept on this PC only), one
+thread: 4,470 ms before, 2,225 ms after (22 to 44 MB/s; BC7 20 to 34, BC1 36 to 51); the lanes 3,357 to 1,272 ms a
+pass. Every stream's output is byte for byte the same (FNV digests of all 985), and a test decodes valid streams and
+noise both ways on every layout, with the format's own tables and synthetic ones
+(`vector_lanes_match_one_lane_at_a_time`). Tried and dropped on the way: a branch-light lane step (7.7 s against 6.9),
+the same with masks (10.0 s), and windows of 64 or 128 slots instead of 256 (no difference beyond noise).
+
+In the game, the same settings and timeline windows as the run before (Series S, FSR 3 frame generation, DRED light;
+one run each, so a direction more than a figure): unpacking at 340 s into the world fell from 13.7 to 5.9 ms a frame,
+and the frame-time median of the first five minutes from 64.3 to 59.2 ms (15.6 to 16.9 fps; per minute 54.5, 80.1,
+59.6, 72.6, 61.3 before, 46.0, 75.3, 59.8, 65.4, 55.9 after). Minutes six and seven held 54.4 and 54.3 ms.
 
 ## The PC
 
@@ -97,6 +137,7 @@ fault at a place with the immediate form puts plain x86-64 code there (a jump to
 | Test 6: `play` with `LEONIDA_TITLE_CORES` switched every 6 s (`LEONIDA_AB=6,LEONIDA_TITLE_CORES`), the same saves and cutscene | By minute: 47.0, 65.8, 58.1, 62.7, 55.7, then 54.0 to 55.0 ms up to minute 9 (54.8 ms over the run, 18.2 fps rendered). The switch: -0.4 ms (+-4.9) over 44 pairs of turns, not beyond its noise. Past 9 minutes without losing the card; 17 `extrq`/`insertq` places replaced, 0 faults a second; the title saved its profile (`v7`) and the new code removed `v6`. |
 | Test 7: `play` with the shader-view switch read once (above), `LEONIDA_GUARD_HOT=200` switched every 6 s, the same saves and cutscene | By minute: 44.9, 61.7, 56.4, 58.2, 53.2, 52.3, 52.3, 52.0 ms (53.0 ms over the run, 18.9 fps rendered). `LEONIDA_GUARD_HOT`: +0.9 ms, not taken. No lost card; the profile saved and the old version removed again. |
 | A/B runs (20:08, 20:16, 20:32): `play`, the same saves and cutscene, switches by turns of 6 s, Enter at the account screen from `LEONIDA_KEYS_FILE` | 20:08: `LEONIDA_SUBMIT_SENDER`, taken. 20:16: `LEONIDA_ASK_GAP_KB` at 1 GiB, stopped early (the askings 49-61 ms a frame). 20:32, a new build with `LEONIDA_SUBMIT_CORE` and the frame-generation fix, four switches together (148 turns, 134 in the world): the core and the 256 KiB gap taken, the fix kept on, `LEONIDA_SUBMIT_FRAMES=2` not. The frame 51.9 ms by the median of the run's frame lines (19.3 fps rendered, about 38 shown), 49.8-50.9 ms in the turns with the core and the gap, 52.8 with none of the four. No lost card in any. (The settings, below.) |
+| Profile and A/B (23:14, 23:28): `play` with everything above, the same saves and cutscene | 23:14, `LEONIDA_PROFILE` on our threads only, two windows of 90 s: `leonida-submit` now ran 45 of the 90 s. 28% of its samples waited for work in the line (what it stands at is the title's and the list threads' now), 12% in `GetWriteWatch`, 16% in the refreshes in front, 9% held by the present's pacing (`LEONIDA_PRESENT_SMOOTH`, a sleep before the host's present), 8% waiting for the list ahead of the frame, which `leonida-ahead` records in about 8 ms a frame (the buffer views' pass; the textures' half beside it takes 0.4). 23:28, both switched by turns of 6 s (120 turns in the world): `LEONIDA_PRESENT_SMOOTH` off did not shorten the frame (-0.4 ms by the median of 59 pairs, 31 lower) and the presents' jitter rose by 2.8 ms (51 of 59): it stays on; its sleep falls where the thread would wait anyway. `LEONIDA_PASSES_AHEAD` off: +0.6 ms, not taken. (Three ports to Rust were being compiled beside this run: 58-61 ms frames against 52.) |
 | Texture runs (18:05, 18:18): `play`, the profile plus `LEONIDA_NULL_SAMPLER_LINEAR=1` and the render-target reserve's switches, borderless full screen, the same saves, no input | 18:05 with `SETTLE_MS` alone: the reserve was never given up. 18:18 with the reserve at 1,536 MB: given up 14 s into the world, 1.3 GB more textures on the card, 54.1 ms a frame by the median (56.1 at 18:05). No lost card in either (the settings, above). |
 
 Saves: from 11:36 on, every read of the player's profile and every save of the story failed in the log with
@@ -211,7 +252,7 @@ The saves as they were are kept in `%LOCALAPPDATA%\Leonida\d3d12\data\7952987A\s
 
 ## What else helps on this PC
 
-- Open BobsVI with a plain double-click, never "Run as administrator". The launcher and `play-d3d12.ps1` warn.
+- Open BobsVI with a plain double-click, never "Run as administrator". `bobsvi` warns.
 - Close Opera and Discord before playing (2.6 and 1.2 GB when measured).
 - Keep the page file able to grow: RAM plus 16 GB is a 48 GB commit limit at first, and the process reaches 40 to
   46 GB in long sessions (`d3d12/docs/findings.md`); at the limit the game stops. `Setup.bat` offers a page file
