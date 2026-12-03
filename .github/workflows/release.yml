@@ -41,22 +41,13 @@ jobs:
         with:
           persist-credentials: false
       # The runner's own rustup installs the toolchain pinned in d3d12/rust-toolchain.toml, no third-party action.
+      # No cache is restored here: what is published is built from crates.io's downloads (checked against
+      # Cargo.lock), never from a cache another run could have written.
       - name: Rust toolchain
         working-directory: d3d12
         run: |
           rustup show active-toolchain || rustup toolchain install
           rustc --version
-          echo "RUSTC_HASH=$(rustc -vV | tr -d '\r' | awk '/^commit-hash: /{print $2}')" >> "$GITHUB_ENV"
-      - name: Cache Cargo downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-          key: d3d12-windows-cargo-${{ env.RUSTC_HASH }}-${{ hashFiles('d3d12/Cargo.lock') }}
-          restore-keys: |
-            d3d12-windows-cargo-${{ env.RUSTC_HASH }}-
-            d3d12-windows-cargo-
       - name: Launcher (release)
         working-directory: d3d12
         run: cargo build --release --locked -p bobsvi
